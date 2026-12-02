@@ -1,0 +1,162 @@
+:root {
+  --paper: #f8f3ec;
+  --card: #fffdfa;
+  --ink: #241a20;
+  --muted: #7d6d74;
+  --line: rgba(36, 26, 32, 0.1);
+  --rose: #ff3f6c;
+  --flame: #ff7a3d;
+  --grad: linear-gradient(135deg, #ff3f6c 0%, #ff7a3d 100%);
+  --plum: #2a1a24;
+  --shadow-lg: 0 30px 70px -34px rgba(63, 20, 42, 0.45);
+  --shadow-sm: 0 8px 24px -14px rgba(63, 20, 42, 0.4);
+  --r-xl: 30px;
+  --r-lg: 22px;
+  --r-md: 14px;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(46rem 28rem at 8% -12%, rgba(255, 63, 108, 0.18), transparent 62%),
+    radial-gradient(42rem 30rem at 96% 4%, rgba(255, 122, 61, 0.16), transparent 64%),
+    radial-gradient(38rem 28rem at 68% 108%, rgba(122, 74, 190, 0.1), transparent 62%);
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin: 0;
+  line-height: 1.05;
+}
+
+p { margin: 0; }
+a { color: inherit; }
+
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+input, select, textarea { font: inherit; color: inherit; }
+
+::selection { background: rgba(255, 63, 108, 0.2); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--line);
+  background: #fff;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, opacity 0.16s;
+  white-space: nowrap;
+}
+
+.btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-primary {
+  background: var(--grad);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 14px 30px -14px rgba(255, 63, 108, 0.85);
+}
+.btn-primary:hover { box-shadow: 0 18px 34px -12px rgba(255, 63, 108, 0.9); }
+
+.btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover { background: rgba(36, 26, 32, 0.05); box-shadow: none; }
+.btn-block { width: 100%; }
+
+.chip {
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: 0.15s ease;
+}
+.chip:hover { border-color: rgba(36, 26, 32, 0.25); color: var(--ink); }
+.chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.field { display: grid; gap: 0.4rem; }
+.field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.field input, .field select {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: #fff;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field input:focus, .field select:focus {
+  border-color: rgba(255, 63, 108, 0.55);
+  box-shadow: 0 0 0 4px rgba(255, 63, 108, 0.1);
+}
+
+.err {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-md);
+  background: rgba(255, 63, 108, 0.08);
+  border: 1px solid rgba(255, 63, 108, 0.2);
+  color: #b31f45;
+  font-size: 0.86rem;
+}
+
+.note {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-md);
+  background: rgba(42, 26, 36, 0.05);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
