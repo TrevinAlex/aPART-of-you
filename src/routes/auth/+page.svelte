@@ -1,10 +1,9 @@
 <script>
-  import { api } from './api.js';
-  import { demoListings, formatPrice } from './listings.js';
+  import { goto } from '$app/navigation';
+  import { api, isLive } from '#lib/api.js';
+  import { demoListings, formatPrice } from '#lib/listings.js';
+  import { appState } from '#lib/state/app.svelte.js';
 
-  let { live = false, onauthed } = $props();
-
-  // Three real listings from the supplied export, used as the hero stack.
   const shots = [demoListings[13], demoListings[6], demoListings[0]];
   const front = shots[2];
 
@@ -23,11 +22,12 @@
       if (mode === 'signup') {
         if (!name.trim()) throw new Error('Tell us what to call you.');
         const result = await api.signUp(email.trim(), password, name.trim());
-        onauthed(result.user);
+        await appState.handleAuthed(result.user);
       } else {
         const result = await api.signIn(email.trim(), password);
-        onauthed(result.user);
+        await appState.handleAuthed(result.user);
       }
+      await goto(appState.prefs ? '/' : '/preferences');
     } catch (err) {
       error = err.message;
     }
@@ -151,7 +151,7 @@
         </button>
       </p>
 
-      {#if !live}
+      {#if !isLive}
         <p class="demo">
           <strong>Demo mode.</strong> Sample listings, and accounts are stored in this browser.
           Add your Supabase URL and anon key to go live.

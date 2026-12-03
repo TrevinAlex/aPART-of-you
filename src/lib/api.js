@@ -1,11 +1,7 @@
-import { createClient } from '@supabase/supabase-js';
-import { demoListings } from './listings.js';
+import { supabase, isLive } from '#lib/supabaseClient.js';
+import { demoListings } from '#lib/listings.js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-export const isLive = Boolean(url && anonKey);
-const supabase = isLive ? createClient(url, anonKey) : null;
+export { isLive };
 
 const PHOTO_BUCKET = 'listing-photos';
 
@@ -47,6 +43,7 @@ const blankState = () => ({
 });
 
 function readState() {
+  if (typeof localStorage === 'undefined') return blankState();
   try {
     return { ...blankState(), ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   } catch {
@@ -55,6 +52,7 @@ function readState() {
 }
 
 function writeState(state) {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem(KEY, JSON.stringify(state));
 }
 
@@ -157,8 +155,6 @@ export const api = {
     const created = data.user;
     if (!created) throw new Error('Your account could not be created. Try again.');
 
-    // No email confirmation in this project: sign in immediately so the new
-    // account has a session before the first profile write.
     if (!data.session) {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) throw new Error(signInError.message);
