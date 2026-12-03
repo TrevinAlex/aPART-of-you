@@ -1,8 +1,8 @@
 // Listings come straight from the supplied database export:
-//   why.csv      → property_types
-//   aint.csv     → buildings
-//   tell.csv     → properties
-//   pleaseee.csv → listings (title, price_in_usd, image_url, listing_url)
+//   data/why.csv      → property_types
+//   data/aint.csv     → buildings
+//   data/tell.csv     → properties
+//   data/pleaseee.csv → listings (title, price_in_usd, image_url, listing_url)
 //
 // The flat rows below keep every key so the same objects can power the demo
 // backend and generate supabase/seed.sql (see scripts/generate-seed.mjs).

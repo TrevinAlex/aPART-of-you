@@ -4,11 +4,13 @@
 // Keeps the original conventions: ';' separators, CRLF line endings, an empty
 // cell for a missing value, and the same file encodings.
 
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { demoListings, listingTitle, propertyTypes } from '../src/lib/listings.js';
 
 const cell = (value) => (value == null ? '' : String(value));
 const byId = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+
+mkdirSync(new URL('../data', import.meta.url), { recursive: true });
 
 function write(name, header, rows, encoding = 'utf8') {
   const lines = [header.join(';'), ...rows.map((row) => row.map(cell).join(';'))];
@@ -20,7 +22,7 @@ const listings = [...demoListings].sort((a, b) => byId(a.id, b.id));
 
 // why.csv — property types
 write(
-  'why.csv',
+  'data/why.csv',
   ['property_type_id', 'type_name'],
   propertyTypes.map((name, index) => [index + 1, name])
 );
@@ -38,14 +40,14 @@ for (const home of listings) {
   ]);
 }
 write(
-  'aint.csv',
+  'data/aint.csv',
   ['building_id', 'country_name', 'location', 'construction_year', 'total_floors'],
   [...buildings.values()].sort((a, b) => byId(a[0], b[0]))
 );
 
 // tell.csv — one row per property
 write(
-  'tell.csv',
+  'data/tell.csv',
   [
     'property_id',
     'building_id',
@@ -72,7 +74,7 @@ write(
 
 // pleaseee.csv — one row per listing (latin1, as exported, so m² stays byte 0xB2)
 write(
-  'pleaseee.csv',
+  'data/pleaseee.csv',
   ['listing_id', 'property_id', 'title', 'price_in_usd', 'image_url', 'listing_url'],
   listings.map((home) => [
     home.id,
