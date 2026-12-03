@@ -22,6 +22,7 @@
       Matches
       {#if likes > 0}<span class="count">{likes}</span>{/if}
     </button>
+    <button class:active={view === 'add'} onclick={() => onselect('add')}>Add home</button>
     <button class:active={view === 'preferences'} onclick={() => onselect('preferences')}>
       Preferences
     </button>
@@ -43,6 +44,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z" /></svg>
     Matches
     {#if likes > 0}<span class="dot">{likes}</span>{/if}
+  </button>
+  <button class:active={view === 'add'} onclick={() => onselect('add')}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    Add
   </button>
   <button class:active={view === 'preferences'} onclick={() => onselect('preferences')}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>

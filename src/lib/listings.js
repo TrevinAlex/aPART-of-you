@@ -6,8 +6,18 @@
 //
 // The flat rows below keep every key so the same objects can power the demo
 // backend and generate supabase/seed.sql (see scripts/generate-seed.mjs).
+// Cells the export left empty are filled in by fillGaps() below, so every card
+// shows a complete set of facts and the seed writes complete rows. The export is
+// then expanded to SAMPLE_TARGET listings with coherent variations of those rows.
 
 const IMG = 'https://realting.com/uploads/bigSlider/';
+
+/** Photo rules shared by the add-home form and its validator. */
+export const PHOTO_LIMIT = 2 * 1024 * 1024;
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** How many sample homes the demo and the seed should contain. */
+export const SAMPLE_TARGET = 200;
 
 export const propertyTypes = [
   'Apartment',
@@ -71,7 +81,92 @@ const ROWS = [
   ['LST061', 42749, 'a44/bade8edafe6952405bf9165e34985.webp', 'https://realting.com/property-for-sale/thailand/mezhdunarodnoe-agentstvo-nedvizhimosti-habita/1674153', 'Thailand', 'Chon Buri Province', 'Pattaya', null, 8, 'Apartment', 8, 1, null, 1, 24, null, 'B018', 'P061']
 ];
 
-export const demoListings = ROWS.map((row) => {
+const median = (values) => {
+  const sorted = values
+    .filter((value) => value != null && value !== '')
+    .map(Number)
+    .filter((value) => Number.isFinite(value))
+    .sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+function groupBy(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {
+    const value = key(row);
+    if (!groups.has(value)) groups.set(value, []);
+    groups.get(value).push(row);
+  }
+  return groups;
+}
+
+const INTEGER_FIELDS = new Set(['built', 'floors', 'floor', 'rooms', 'bedrooms', 'bathrooms']);
+const FILLABLE_FIELDS = ['built', 'floors', 'floor', 'rooms', 'bedrooms', 'bathrooms', 'area', 'living'];
+
+/**
+ * Fills the cells the export left empty, in order:
+ *   1. total area and living area mirror each other;
+ *   2. rooms ⇄ bedrooms (rooms includes the living room), then bathrooms
+ *      follow from bedrooms;
+ *   3. anything still empty takes the median of the same city + type, then
+ *      country + type, then type, then the whole set.
+ * Region and city are never invented — two rows genuinely have no location.
+ */
+function fillGaps(list) {
+  const snapshot = list.map((home) => ({ ...home }));
+  const cityKey = (home) => [home.country, home.city || home.region].filter(Boolean).join(' | ');
+
+  for (const home of list) {
+    if (home.area == null) home.area = home.living;
+    if (home.living == null) home.living = home.area;
+    if (home.rooms == null && home.bedrooms != null) home.rooms = home.bedrooms + 1;
+    if (home.bedrooms == null && home.rooms != null) home.bedrooms = Math.max(1, home.rooms - 1);
+    if (home.bathrooms == null && home.bedrooms != null) {
+      home.bathrooms = Math.max(1, Math.ceil(home.bedrooms / 2));
+    }
+  }
+
+  const scopeKeys = [
+    (home) => `${cityKey(home)} | ${home.type}`,
+    (home) => `${home.country} | ${home.type}`,
+    (home) => home.type,
+    () => 'all'
+  ];
+  const scopes = [
+    groupBy(snapshot, scopeKeys[0]),
+    groupBy(snapshot, scopeKeys[1]),
+    groupBy(snapshot, scopeKeys[2]),
+    new Map([['all', snapshot]])
+  ];
+
+  for (const home of list) {
+    for (const field of FILLABLE_FIELDS) {
+      if (home[field] != null) continue;
+      let value = null;
+      for (let index = 0; index < scopes.length; index += 1) {
+        const rows = scopes[index].get(scopeKeys[index](home));
+        if (!rows) continue;
+        value = median(rows.map((row) => row[field]));
+        if (value != null) break;
+      }
+      if (value == null) continue;
+      home[field] = INTEGER_FIELDS.has(field) ? Math.round(value) : Math.round(value * 10) / 10;
+    }
+
+    // Keep the numbers physically possible after filling.
+    home.floors = Math.max(1, home.floors ?? 1);
+    home.floor = Math.min(home.floors, Math.max(1, home.floor ?? 1));
+    home.bedrooms = Math.max(1, home.bedrooms ?? 1);
+    home.rooms = Math.max(home.bedrooms, home.rooms ?? home.bedrooms);
+    home.bathrooms = Math.max(1, home.bathrooms ?? 1);
+    home.area = Math.max(1, home.area ?? home.living ?? 1);
+    home.living = Math.min(home.area, Math.max(1, home.living ?? home.area));
+  }
+}
+
+const exportedListings = ROWS.map((row) => {
   const [
     id,
     price,
@@ -119,6 +214,55 @@ export const demoListings = ROWS.map((row) => {
   };
 });
 
+fillGaps(exportedListings);
+
+/**
+ * Tops the catalogue up to `target` listings by varying the exported rows:
+ * new ids, prices, sizes, floors and build years, keeping every value coherent
+ * (living ≤ total area, floor ≤ total floors, rooms ≥ bedrooms).
+ * Deterministic, so the demo and supabase/seed.sql always match.
+ */
+function expandSamples(list, target) {
+  const templates = list.map((home) => ({ ...home }));
+  const extra = [];
+
+  for (let index = 0; list.length + extra.length < target; index += 1) {
+    const base = templates[index % templates.length];
+    const serial = String(1000 + index);
+    const wave = (index * 7) % 11;
+    const area = Math.max(18, Math.round(base.area * (0.8 + wave / 25)));
+    const living = Math.min(area, Math.max(15, Math.round(area * 0.92)));
+    const bedrooms = Math.max(1, base.bedrooms + ((index % 3) - 1));
+    const rooms = bedrooms + 1;
+    const bathrooms = Math.max(1, Math.ceil(bedrooms / 2));
+    const floors = Math.max(1, base.floors - (index % 2));
+    const floor = Math.min(floors, Math.max(1, base.floor - (index % 3)));
+    const built = Math.max(1950, base.built - ((index * 3) % 25));
+    const price = Math.round((base.price * (0.78 + ((index * 13) % 45) / 100)) / 100) * 100;
+
+    extra.push({
+      ...base,
+      id: `LST${serial}`,
+      propertyId: `P${serial}`,
+      buildingId: `B${serial}`,
+      name: `${base.type} in ${base.place}`,
+      price,
+      built,
+      floors,
+      floor,
+      rooms,
+      bedrooms,
+      bathrooms,
+      area,
+      living
+    });
+  }
+
+  return [...list, ...extra];
+}
+
+export const demoListings = expandSamples(exportedListings, SAMPLE_TARGET);
+
 export const countries = [...new Set(demoListings.map((l) => l.country))].sort();
 
 export const budgetFloor = 0;
@@ -160,4 +304,60 @@ export function describe(listing) {
 
 export function formatPrice(value) {
   return `$${Number(value).toLocaleString('en-US')}`;
+}
+
+/** The listing title the catalogue stores, built from the same fields. */
+export function listingTitle(home) {
+  const area = home.living ?? home.area;
+  return (
+    `${home.rooms ? `${home.rooms} room ` : ''}${home.type.toLowerCase()}` +
+    `${area ? ` ${area} m²` : ''} in ${home.place} | ${home.country}`
+  );
+}
+
+/**
+ * Client-side anomaly check for "add home". Returns the reasons the insert
+ * must be blocked; an empty list means the draft is safe to send.
+ */
+export function validateListing(draft) {
+  const problems = [];
+  const number = (value) => (value === '' || value == null ? NaN : Number(value));
+  const thisYear = new Date().getFullYear();
+
+  if (!propertyTypes.includes(draft.type)) problems.push('Pick a home type from the list.');
+  if (!draft.photo) {
+    problems.push('A photo of the home is required.');
+  } else {
+    if (!PHOTO_TYPES.includes(draft.photo.type)) {
+      problems.push('Use a JPG, PNG or WebP photo.');
+    }
+    if (draft.photo.size > PHOTO_LIMIT) {
+      const megabytes = (draft.photo.size / 1024 / 1024).toFixed(1);
+      problems.push(`The photo must be 2 MB or smaller (yours is ${megabytes} MB).`);
+    }
+  }
+  if (!String(draft.country ?? '').trim()) problems.push('A country is required.');
+  if (!(number(draft.price) > 0)) problems.push('The price must be a number greater than 0.');
+  if (!(number(draft.area) > 0)) problems.push('The total area must be greater than 0 m².');
+  if (!(number(draft.floors) >= 1)) problems.push('Total floors must be at least 1.');
+  if (number(draft.floor) < 1) problems.push('The floor must be at least 1.');
+  if (number(draft.floor) > number(draft.floors)) {
+    problems.push('The floor cannot be above the building’s total floors.');
+  }
+  if (!(number(draft.bedrooms) >= 1)) problems.push('A home needs at least 1 bedroom.');
+  if (!(number(draft.bathrooms) >= 1)) problems.push('A home needs at least 1 bathroom.');
+  if (!(number(draft.rooms) >= number(draft.bedrooms))) {
+    problems.push('Rooms cannot be fewer than bedrooms.');
+  }
+  if (number(draft.living) > number(draft.area)) {
+    problems.push('Living area cannot be larger than the total area.');
+  }
+  if (draft.built !== '' && draft.built != null) {
+    const built = number(draft.built);
+    if (!(built >= 1800 && built <= thisYear + 10)) {
+      problems.push(`The build year must be between 1800 and ${thisYear + 10}.`);
+    }
+  }
+
+  return problems;
 }

@@ -6,6 +6,8 @@
   import PreferencesScreen from './lib/PreferencesScreen.svelte';
   import DiscoverScreen from './lib/DiscoverScreen.svelte';
   import MatchesScreen from './lib/MatchesScreen.svelte';
+  import AddHouseScreen from './lib/AddHouseScreen.svelte';
+  import { validateListing } from './lib/listings.js';
 
   let booting = $state(true);
   let bootError = $state('');
@@ -14,7 +16,11 @@
   let view = $state('discover');
   let listings = $state([]);
   let swipes = $state([]);
+  let purchases = $state([]);
   let toast = $state('');
+  let writeError = $state(null);
+
+  const writeTitles = { insert: 'Insert', update: 'Update', delete: 'Delete' };
 
   let toastTimer;
 
@@ -39,14 +45,16 @@
   });
 
   async function hydrate(userId) {
-    const [loadedPrefs, loadedListings, loadedSwipes] = await Promise.all([
+    const [loadedPrefs, loadedListings, loadedSwipes, loadedPurchases] = await Promise.all([
       api.getPreferences(userId),
       api.getListings(),
-      api.getSwipes(userId)
+      api.getSwipes(userId),
+      api.getPurchases(userId)
     ]);
     prefs = loadedPrefs;
     listings = loadedListings;
     swipes = loadedSwipes;
+    purchases = loadedPurchases.map((purchase) => purchase.listing_id);
   }
 
   async function handleAuthed(authedUser) {
@@ -61,10 +69,30 @@
   }
 
   async function savePrefs(next) {
-    const saved = await api.savePreferences(user.id, next);
-    prefs = saved;
-    view = 'discover';
-    flash('Preferences saved — your deck is up to date.');
+    try {
+      const saved = await api.savePreferences(user.id, next);
+      prefs = saved;
+      view = 'discover';
+      flash('Preferences saved — your deck is up to date.');
+    } catch (error) {
+      writeError = { kind: 'update', message: error.message || 'Your preferences were not saved.' };
+    }
+  }
+
+  async function addHouse(draft) {
+    const problems = validateListing(draft);
+    if (problems.length) {
+      writeError = { kind: 'insert', message: problems.join(' ') };
+      return;
+    }
+    try {
+      const created = await api.createListing(draft);
+      listings = [...listings, created];
+      view = 'discover';
+      flash(`Added ${created.name}.`);
+    } catch (error) {
+      writeError = { kind: 'insert', message: error.message || 'The home was not added.' };
+    }
   }
 
   async function handleSwipe(listingId, direction) {
@@ -80,7 +108,7 @@
       if (direction === 'like' && liked) flash(`Saved ${liked.name}`);
     } catch (error) {
       swipes = snapshot;
-      flash("Couldn't save that one. Check your connection.");
+      writeError = { kind: 'insert', message: error.message || "That swipe couldn't be saved." };
     }
   }
 
@@ -91,7 +119,17 @@
       await api.removeSwipe(user.id, listingId);
     } catch (error) {
       swipes = snapshot;
-      flash("Couldn't update your matches.");
+      writeError = { kind: 'delete', message: error.message || "That match couldn't be removed." };
+    }
+  }
+
+  async function buy(home) {
+    try {
+      await api.buyListing(user.id, home.id);
+      purchases = [...purchases, home.id];
+      flash(`Bought ${home.name} — it won't show up again.`);
+    } catch (error) {
+      writeError = { kind: 'insert', message: error.message || 'That purchase was not recorded.' };
     }
   }
 
@@ -101,7 +139,7 @@
       swipes = [];
       flash('Deck reset — every home is back.');
     } catch (error) {
-      flash("Couldn't reset your deck.");
+      writeError = { kind: 'delete', message: error.message || 'Your deck was not reset.' };
     }
   }
 
@@ -111,12 +149,14 @@
     prefs = null;
     swipes = [];
     listings = [];
+    purchases = [];
     view = 'discover';
   }
 
   let likes = $derived(swipes.filter((s) => s.direction === 'like'));
   let passes = $derived(swipes.filter((s) => s.direction === 'pass').length);
   let matchedIds = $derived(new Set(likes.map((s) => s.listing_id)));
+  let boughtIds = $derived(new Set(purchases));
   let matches = $derived(listings.filter((l) => matchedIds.has(l.id)));
 
   let deck = $derived.by(() => {
@@ -124,6 +164,7 @@
     const seen = new Set(swipes.map((s) => s.listing_id));
     return listings.filter((listing) => {
       if (seen.has(listing.id)) return false;
+      if (boughtIds.has(listing.id)) return false;
       if (
         prefs.country_name &&
         prefs.country_name !== 'Any country' &&
@@ -158,7 +199,15 @@
   <Nav {user} {view} {likes} live={isLive} onselect={(next) => (view = next)} onsignout={signOut} />
   <main>
     {#if view === 'matches'}
-      <MatchesScreen {matches} onunmatch={unmatch} ondiscover={() => (view = 'discover')} />
+      <MatchesScreen
+        {matches}
+        bought={boughtIds}
+        onbuy={buy}
+        onunmatch={unmatch}
+        ondiscover={() => (view = 'discover')}
+      />
+    {:else if view === 'add'}
+      <AddHouseScreen onadd={addHouse} oncancel={() => (view = 'discover')} />
     {:else if view === 'preferences'}
       <PreferencesScreen
         initial={prefs}
@@ -181,6 +230,17 @@
     {/if}
   </main>
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
+  {#if writeError}
+    <div class="modal-backdrop">
+      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="write-error-title">
+        <span class="pill">{writeError.kind} blocked</span>
+        <h2 id="write-error-title">{writeTitles[writeError.kind]} error</h2>
+        <p>{writeError.message}</p>
+        <p class="modal-note">The request was blocked before it changed anything.</p>
+        <button class="btn btn-primary" onclick={() => (writeError = null)}>Close</button>
+      </div>
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -231,6 +291,37 @@
     from { opacity: 0; transform: translate(-50%, 8px); }
     to { opacity: 1; transform: translate(-50%, 0); }
   }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 1.2rem;
+    background: rgba(32, 18, 26, 0.45);
+    backdrop-filter: blur(3px);
+  }
+  .modal {
+    width: min(420px, 100%);
+    display: grid;
+    gap: 0.7rem;
+    justify-items: start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-lg);
+    animation: pop 0.18s ease;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  .modal h2 { font-size: 1.5rem; }
+  .modal p { font-size: 0.9rem; line-height: 1.55; color: #5c4c54; }
+  .modal-note { font-size: 0.78rem !important; color: var(--muted) !important; }
+  .modal .btn { margin-top: 0.35rem; }
 
   @media (min-width: 900px) {
     .toast { bottom: 2.5rem; }

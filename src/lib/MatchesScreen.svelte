@@ -1,7 +1,7 @@
 <script>
   import { formatPrice } from './listings.js';
 
-  let { matches = [], onunmatch, ondiscover } = $props();
+  let { matches = [], bought = new Set(), onbuy, onunmatch, ondiscover } = $props();
 
   function meta(home) {
     const bits = [];
@@ -44,6 +44,11 @@
             </p>
             <p class="meta">{meta(home)}</p>
             <div class="foot">
+              {#if bought.has(home.id)}
+                <span class="bought" title="Bought homes never come back in the deck">Bought</span>
+              {:else}
+                <button class="btn btn-primary buy" onclick={() => onbuy(home)}>Buy</button>
+              {/if}
               <a class="btn btn-ghost open" href={home.url} target="_blank" rel="noreferrer noopener">
                 View listing ↗
               </a>
@@ -127,7 +132,22 @@
   .where { font-size: 0.8rem; color: var(--muted); }
   .meta { font-size: 0.74rem; color: var(--muted); }
 
-  .foot { display: flex; gap: 0.2rem; padding-top: 0.6rem; margin-left: -0.6rem; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; padding-top: 0.6rem; margin-left: -0.6rem; }
+  .buy { font-size: 0.76rem; padding: 0.45rem 0.9rem; }
+  .bought {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #147a4a;
+    background: rgba(20, 122, 74, 0.1);
+    border: 1px solid rgba(20, 122, 74, 0.24);
+  }
   .open,
   .remove { font-size: 0.76rem; padding: 0.45rem 0.6rem; color: var(--muted); }
   .open:hover { color: var(--ink); }

@@ -14,23 +14,15 @@
   let password = $state('');
   let busy = $state(false);
   let error = $state('');
-  let notice = $state('');
 
   async function submit(event) {
     event.preventDefault();
     error = '';
-    notice = '';
     busy = true;
     try {
       if (mode === 'signup') {
         if (!name.trim()) throw new Error('Tell us what to call you.');
         const result = await api.signUp(email.trim(), password, name.trim());
-        if (result.needsConfirmation) {
-          notice = `Almost there — confirm the link we sent to ${email.trim()}, then log in.`;
-          mode = 'login';
-          busy = false;
-          return;
-        }
         onauthed(result.user);
       } else {
         const result = await api.signIn(email.trim(), password);
@@ -45,7 +37,6 @@
   function switchMode(next) {
     mode = next;
     error = '';
-    notice = '';
   }
 </script>
 
@@ -147,7 +138,6 @@
         </div>
 
         {#if error}<p class="err">{error}</p>{/if}
-        {#if notice}<p class="note">{notice}</p>{/if}
 
         <button class="btn btn-primary btn-block" type="submit" disabled={busy}>
           {busy ? 'One moment…' : mode === 'signup' ? 'Create my account' : 'Log in'}

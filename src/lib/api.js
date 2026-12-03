@@ -7,13 +7,44 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const isLive = Boolean(url && anonKey);
 const supabase = isLive ? createClient(url, anonKey) : null;
 
+const PHOTO_BUCKET = 'listing-photos';
+
+/** Reads an uploaded photo as a data URL (demo mode, browser storage only). */
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('That photo could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Uploads a photo to the public bucket and returns its public URL. */
+async function uploadListingPhoto(file, listingId) {
+  const extension =
+    (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${listingId}.${extension}`;
+  const { error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: true });
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
 /* ------------------------------------------------------------------ *
  * Demo mode: same API, backed by localStorage, used when the Supabase
  * environment variables are missing so the site can be walked through.
  * ------------------------------------------------------------------ */
 
 const KEY = 'apart-of-you-demo-v2';
-const blankState = () => ({ users: {}, session: null, prefs: {}, swipes: [] });
+const blankState = () => ({
+  users: {},
+  session: null,
+  prefs: {},
+  swipes: [],
+  listings: [],
+  purchases: []
+});
 
 function readState() {
   try {
@@ -122,9 +153,19 @@ export const api = {
       options: { data: { full_name: name } }
     });
     if (error) throw new Error(error.message);
-    if (!data.session) return { needsConfirmation: true };
-    await supabase.from('profiles').upsert({ id: data.user.id, full_name: name });
-    return { user: { id: data.user.id, email, name } };
+
+    const created = data.user;
+    if (!created) throw new Error('Your account could not be created. Try again.');
+
+    // No email confirmation in this project: sign in immediately so the new
+    // account has a session before the first profile write.
+    if (!data.session) {
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw new Error(signInError.message);
+    }
+
+    await supabase.from('profiles').upsert({ id: created.id, full_name: name });
+    return { user: { id: created.id, email, name } };
   },
 
   async signIn(email, password) {
@@ -195,7 +236,10 @@ export const api = {
   },
 
   async getListings() {
-    if (!isLive) return demoListings;
+    if (!isLive) {
+      const state = readState();
+      return [...demoListings, ...(state.listings ?? [])];
+    }
     const { data, error } = await supabase
       .from('listing_cards')
       .select('*')
@@ -210,7 +254,7 @@ export const api = {
     }
     const { data, error } = await supabase
       .from('swipes')
-      .select('property_id, direction')
+      .select('listing_id, direction')
       .eq('user_id', userId);
     if (error) throw new Error(error.message);
     return data.map((row) => ({ listing_id: row.listing_id, direction: row.direction }));
@@ -228,7 +272,10 @@ export const api = {
     }
     const { error } = await supabase
       .from('swipes')
-      .upsert({ user_id: userId, property_id: listingId, direction });
+      .upsert(
+        { user_id: userId, listing_id: listingId, direction },
+        { onConflict: 'user_id,listing_id' }
+      );
     if (error) throw new Error(error.message);
   },
 
@@ -245,11 +292,150 @@ export const api = {
       .from('swipes')
       .delete()
       .eq('user_id', userId)
-      .eq('property_id', listingId);
+      .eq('listing_id', listingId);
     if (error) throw new Error(error.message);
   },
 
-  /** Wipes swipe history for the signed-in user so the deck starts over. */
+  /**
+   * Adds a home to the catalogue: one new building, property and listing.
+   * Validation happens before this is called; anything the database rejects
+   * is rolled back here so no orphan building or property is left behind.
+   */
+  async createListing(draft) {
+    const stamp =
+      Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+    const buildingId = `B-${stamp}`;
+    const propertyId = `P-${stamp}`;
+    const listingId = `LST-${stamp}`;
+
+    const place = draft.city || draft.region || draft.country;
+    const area = Number(draft.area);
+    const rooms = Number(draft.rooms);
+    const living = draft.living === '' || draft.living == null ? area : Number(draft.living);
+    const built = draft.built === '' || draft.built == null ? null : Number(draft.built);
+    const title = `${rooms ? `${rooms} room ` : ''}${draft.type.toLowerCase()} ${area} m² in ${place} | ${draft.country}`;
+
+    const image = isLive
+      ? await uploadListingPhoto(draft.photo, listingId)
+      : await fileToDataUrl(draft.photo);
+
+    const listing = {
+      id: listingId,
+      propertyId,
+      buildingId,
+      name: `${draft.type} in ${place}`,
+      type: draft.type,
+      country: draft.country,
+      region: draft.region || null,
+      city: draft.city || null,
+      place,
+      price: Number(draft.price),
+      built,
+      floors: Number(draft.floors),
+      floor: Number(draft.floor),
+      rooms,
+      bedrooms: Number(draft.bedrooms),
+      bathrooms: Number(draft.bathrooms),
+      area,
+      living,
+      image,
+      url: draft.url || null
+    };
+
+    if (!isLive) {
+      const state = readState();
+      state.listings = [...(state.listings ?? []), listing];
+      writeState(state);
+      return listing;
+    }
+
+    const { data: typeRow, error: typeError } = await supabase
+      .from('property_types')
+      .select('property_type_id')
+      .eq('type_name', draft.type)
+      .maybeSingle();
+    if (typeError) throw new Error(typeError.message);
+    if (!typeRow) throw new Error(`"${draft.type}" is not a home type in the database.`);
+
+    const building = {
+      building_id: buildingId,
+      country_name: draft.country,
+      region: draft.region || null,
+      city: draft.city || null,
+      location: [draft.city, draft.region, draft.country].filter(Boolean).join(' | '),
+      construction_year: built,
+      total_floors: Number(draft.floors)
+    };
+    const property = {
+      property_id: propertyId,
+      building_id: buildingId,
+      property_type_id: typeRow.property_type_id,
+      floor: Number(draft.floor),
+      rooms,
+      bedrooms: Number(draft.bedrooms),
+      bathrooms: Number(draft.bathrooms),
+      total_area_m2: area,
+      living_area_m2: living
+    };
+
+    try {
+      const { error: buildingError } = await supabase.from('buildings').insert(building);
+      if (buildingError) throw new Error(buildingError.message);
+      const { error: propertyError } = await supabase.from('properties').insert(property);
+      if (propertyError) throw new Error(propertyError.message);
+      const { error: listingError } = await supabase.from('listings').insert({
+        listing_id: listingId,
+        property_id: propertyId,
+        title,
+        price_in_usd: listing.price,
+        image_url: listing.image,
+        listing_url: listing.url
+      });
+      if (listingError) throw new Error(listingError.message);
+    } catch (error) {
+      await supabase.from('listings').delete().eq('listing_id', listingId);
+      await supabase.from('properties').delete().eq('property_id', propertyId);
+      await supabase.from('buildings').delete().eq('building_id', buildingId);
+      throw error;
+    }
+
+    return listing;
+  },
+
+  async getPurchases(userId) {
+    if (!isLive) {
+      return (readState().purchases ?? []).filter((p) => p.user_id === userId);
+    }
+    const { data, error } = await supabase
+      .from('purchases')
+      .select('listing_id')
+      .eq('user_id', userId);
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  /** Marks a home as bought, so it never comes back in the deck. */
+  async buyListing(userId, listingId) {
+    if (!isLive) {
+      const state = readState();
+      state.purchases = state.purchases ?? [];
+      if (!state.purchases.some((p) => p.user_id === userId && p.listing_id === listingId)) {
+        state.purchases.push({ user_id: userId, listing_id: listingId });
+      }
+      writeState(state);
+      return;
+    }
+    const { error } = await supabase
+      .from('purchases')
+      .upsert(
+        { user_id: userId, listing_id: listingId },
+        { onConflict: 'user_id,listing_id' }
+      );
+    if (error) throw new Error(error.message);
+  },
+
+  /** Wipes swipe history for the signed-in user so the deck starts over. Bought
+   * homes stay bought, so they still stay out of the deck. */
   async resetDeck(userId) {
     if (!isLive) {
       const state = readState();
