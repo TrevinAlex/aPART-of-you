@@ -1,58 +1,67 @@
 <script>
-  let { user, view, likes = 0, live = false, onselect, onsignout } = $props();
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { isLive } from '#lib/api.js';
+  import { appState } from '#lib/state/app.svelte.js';
+
+  let pathname = $derived(page.url.pathname);
+  let likesCount = $derived(appState.likes.length);
 
   let initials = $derived(
-    (user?.name || user?.email || '?')
+    (appState.user?.name || appState.user?.email || '?')
       .split(/[\s@._-]+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0].toUpperCase())
       .join('')
   );
+
+  async function handleSignOut() {
+    await appState.signOut();
+    await goto('/auth');
+  }
 </script>
 
 <header class="topbar">
-  <button class="logo" onclick={() => onselect('discover')} aria-label="aPART-of-you home">
+  <a class="logo" href="/" aria-label="aPART-of-you home">
     a<span class="grad">PART</span>-of-you
-  </button>
+  </a>
 
   <nav class="links" aria-label="Main">
-    <button class:active={view === 'discover'} onclick={() => onselect('discover')}>Discover</button>
-    <button class:active={view === 'matches'} onclick={() => onselect('matches')}>
+    <a class:active={pathname === '/'} href="/">Discover</a>
+    <a class:active={pathname === '/matches'} href="/matches">
       Matches
-      {#if likes > 0}<span class="count">{likes}</span>{/if}
-    </button>
-    <button class:active={view === 'add'} onclick={() => onselect('add')}>Add home</button>
-    <button class:active={view === 'preferences'} onclick={() => onselect('preferences')}>
-      Preferences
-    </button>
+      {#if likesCount > 0}<span class="count">{likesCount}</span>{/if}
+    </a>
+    <a class:active={pathname === '/add-house'} href="/add-house">Add home</a>
+    <a class:active={pathname === '/preferences'} href="/preferences">Preferences</a>
   </nav>
 
   <div class="me">
-    {#if !live}<span class="pill" title="Sample listings stored in this browser">Demo data</span>{/if}
-    <span class="avatar" title={user?.email}>{initials}</span>
-    <button class="btn btn-ghost signout" onclick={onsignout}>Sign out</button>
+    {#if !isLive}<span class="pill" title="Sample listings stored in this browser">Demo data</span>{/if}
+    <span class="avatar" title={appState.user?.email}>{initials}</span>
+    <button class="btn btn-ghost signout" onclick={handleSignOut}>Sign out</button>
   </div>
 </header>
 
 <nav class="tabbar" aria-label="Main">
-  <button class:active={view === 'discover'} onclick={() => onselect('discover')}>
+  <a class:active={pathname === '/'} href="/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9.5V20h13V9.5" /></svg>
     Discover
-  </button>
-  <button class:active={view === 'matches'} onclick={() => onselect('matches')}>
+  </a>
+  <a class:active={pathname === '/matches'} href="/matches">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z" /></svg>
     Matches
-    {#if likes > 0}<span class="dot">{likes}</span>{/if}
-  </button>
-  <button class:active={view === 'add'} onclick={() => onselect('add')}>
+    {#if likesCount > 0}<span class="dot">{likesCount}</span>{/if}
+  </a>
+  <a class:active={pathname === '/add-house'} href="/add-house">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
     Add
-  </button>
-  <button class:active={view === 'preferences'} onclick={() => onselect('preferences')}>
+  </a>
+  <a class:active={pathname === '/preferences'} href="/preferences">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>
     Prefs
-  </button>
+  </a>
 </nav>
 
 <style>
@@ -74,7 +83,7 @@
     font-size: 1.28rem;
     font-weight: 600;
     letter-spacing: -0.045em;
-    padding: 0;
+    text-decoration: none;
   }
   .grad {
     background: var(--grad);
@@ -92,7 +101,7 @@
     border-radius: 999px;
     padding: 0.25rem;
   }
-  .links button {
+  .links a {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -101,10 +110,11 @@
     font-size: 0.88rem;
     font-weight: 500;
     color: var(--muted);
+    text-decoration: none;
     transition: 0.15s;
   }
-  .links button:hover { color: var(--ink); }
-  .links button.active {
+  .links a:hover { color: var(--ink); }
+  .links a.active {
     background: #fff;
     color: var(--ink);
     font-weight: 600;
@@ -156,7 +166,7 @@
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--line);
     }
-    .tabbar button {
+    .tabbar a {
       position: relative;
       display: grid;
       justify-items: center;
@@ -165,10 +175,11 @@
       font-weight: 600;
       letter-spacing: 0.02em;
       color: var(--muted);
+      text-decoration: none;
       padding: 0.25rem 0.8rem;
       border-radius: 14px;
     }
-    .tabbar button.active { color: var(--ink); }
+    .tabbar a.active { color: var(--ink); }
     .tabbar svg {
       width: 1.35rem;
       height: 1.35rem;
@@ -178,7 +189,7 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    .tabbar button.active svg { stroke: var(--rose); }
+    .tabbar a.active svg { stroke: var(--rose); }
     .dot {
       position: absolute;
       top: 0.1rem;

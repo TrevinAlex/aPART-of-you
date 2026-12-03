@@ -1,7 +1,9 @@
 <script>
-  import { PHOTO_LIMIT, propertyTypes } from './listings.js';
+  import { goto } from '$app/navigation';
+  import { PHOTO_LIMIT, propertyTypes } from '#lib/listings.js';
+  import { appState } from '#lib/state/app.svelte.js';
 
-  let { onadd, oncancel } = $props();
+  const oncancel = () => goto('/');
 
   let type = $state('Apartment');
   let country = $state('');
@@ -33,7 +35,7 @@
   async function submit(event) {
     event.preventDefault();
     saving = true;
-    await onadd({
+    const ok = await appState.addHouse({
       type,
       country: country.trim(),
       region: region.trim(),
@@ -51,8 +53,10 @@
       url: url.trim()
     });
     saving = false;
+    if (ok) await goto('/');
   }
 </script>
+
 
 <div class="wrap">
   <form class="add" onsubmit={submit}>

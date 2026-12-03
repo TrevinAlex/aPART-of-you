@@ -12,14 +12,23 @@
     { value: 4, label: '4+' }
   ];
 
-  let countryName = $state(initial?.country_name ?? 'Any country');
-  let minPrice = $state(initial?.min_price ?? 50000);
-  let maxPrice = $state(initial?.max_price ?? 400000);
-  let minBeds = $state(initial?.min_bedrooms ?? 0);
-  let types = $state(initial?.types ? [...initial.types] : []);
-  let moveIn = $state(initial?.move_in ?? 'Right away');
+  let countryName = $state('Any country');
+  let minPrice = $state(50000);
+  let maxPrice = $state(400000);
+  let minBeds = $state(0);
+  let types = $state([]);
+  let moveIn = $state('Right away');
   let saving = $state(false);
   let error = $state('');
+
+  $effect(() => {
+    countryName = initial?.country_name ?? 'Any country';
+    minPrice = initial?.min_price ?? 50000;
+    maxPrice = initial?.max_price ?? 400000;
+    minBeds = initial?.min_bedrooms ?? 0;
+    types = initial?.types ? [...initial.types] : [];
+    moveIn = initial?.move_in ?? 'Right away';
+  });
 
   const step = 5000;
 

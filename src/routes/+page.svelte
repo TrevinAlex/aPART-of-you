@@ -1,17 +1,18 @@
 <script>
-  import { describe, formatPrice } from './listings.js';
+  import { goto } from '$app/navigation';
+  import { isLive } from '#lib/api.js';
+  import { describe, formatPrice } from '#lib/listings.js';
+  import { appState } from '#lib/state/app.svelte.js';
 
-  let {
-    deck = [],
-    prefs,
-    likes = 0,
-    passes = 0,
-    isLive = false,
-    onswipe,
-    onedit,
-    onreset,
-    onmatches
-  } = $props();
+  let deck = $derived(appState.deck);
+  let prefs = $derived(appState.prefs);
+  let likes = $derived(appState.likes.length);
+  let passes = $derived(appState.passes);
+
+  const onedit = () => goto('/preferences');
+  const onmatches = () => goto('/matches');
+  const onreset = () => appState.resetDeck();
+  const onswipe = (id, direction) => appState.handleSwipe(id, direction);
 
   let x = $state(0);
   let y = $state(0);
@@ -85,7 +86,6 @@
     const id = top.id;
     exiting = direction;
     setTimeout(() => {
-      // Snap the incoming card into place so it never replays the swipe animation.
       snap = true;
       x = 0;
       y = 0;
@@ -122,6 +122,10 @@
   );
 </script>
 
+<!-- Keep the existing HTML markup and <style> block from DiscoverScreen.svelte below this line -->
+
+<svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
+
 <div class="discover">
   <header class="head">
     <div>
@@ -148,7 +152,7 @@
   </div>
 
   {#if top}
-    <div class="stage" onpointermove={move} onpointerup={up} onpointercancel={up}>
+    <div class="stage">
       {#if third}
         <div class="card ghost g3" aria-hidden="true">
           <div class="photo"><img src={third.image} alt="" /></div>

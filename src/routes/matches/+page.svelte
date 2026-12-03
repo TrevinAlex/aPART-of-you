@@ -1,7 +1,14 @@
 <script>
-  import { formatPrice } from './listings.js';
+  import { goto } from '$app/navigation';
+  import { formatPrice } from '#lib/listings.js';
+  import { appState } from '#lib/state/app.svelte.js';
 
-  let { matches = [], bought = new Set(), onbuy, onunmatch, ondiscover } = $props();
+  let matches = $derived(appState.matches);
+  let bought = $derived(appState.boughtIds);
+
+  const onbuy = (home) => appState.buy(home);
+  const onunmatch = (id) => appState.unmatch(id);
+  const ondiscover = () => goto('/');
 
   function meta(home) {
     const bits = [];
@@ -12,6 +19,8 @@
     return bits.join(' · ');
   }
 </script>
+
+
 
 <div class="matches">
   <header class="head">
