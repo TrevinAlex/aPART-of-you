@@ -106,7 +106,19 @@ lines.push('');
 lines.push('commit;');
 lines.push('');
 
-writeFileSync(new URL('../supabase/seed.sql', import.meta.url), lines.join('\n'));
+const seed = lines.join('\n');
+writeFileSync(new URL('../supabase/seed.sql', import.meta.url), seed);
+
+// Hosted projects run a seed file only once (the CLI records its hash), so the
+// same statements are kept as a versioned migration as well: db push applies a
+// new migration exactly once, which is how catalogue changes reach production.
+const migration = seed
+  .replace('-- aPART-of-you · seed data', '-- aPART-of-you · catalogue data')
+  .replace(
+    '-- Run after the migrations in supabase/migrations. Safe to run twice.',
+    '-- The same statements as supabase/seed.sql, kept as a migration because a\n-- hosted project runs a seed file only once. Safe to run twice.'
+  );
+writeFileSync(new URL('../supabase/migrations/20261203000600_catalogue.sql', import.meta.url), migration);
 console.log(
-  `Wrote supabase/seed.sql — ${demoListings.length} listings, ${properties.size} properties, ${buildings.size} buildings.`
+  `Wrote supabase/seed.sql and the catalogue migration — ${demoListings.length} listings, ${properties.size} properties, ${buildings.size} buildings.`
 );
