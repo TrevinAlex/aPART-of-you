@@ -1,11 +1,13 @@
 import { sveltekit } from '@sveltejs/kit/vite';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-vercel';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     sveltekit({
-      adapter: adapter()
+      adapter: adapter({
+        regions: ['sin1']
+      })
     })
   ],
   server: {
