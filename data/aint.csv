@@ -11,7 +11,7 @@ B010;Northern Cyprus;Kyrenia | Kyrenia District | Northern Cyprus;2027;1
 B011;Montenegro;Herceg Novi | Herceg Novi | Montenegro;2015;4
 B012;Lithuania;Vilnius | Vilnius County | Lithuania;2022;5
 B013;Belarus;Haranski sielski Saviet | Minsk District | Belarus;2017;3
-B014;UAE;UAE;2024;6
+B014;UAE;Dubai | Dubai | UAE;2024;6
 B015;Czech Republic;Prague | Prague | Czech Republic;2023;4
 B016;Uzbekistan;Tashkent | Tashkent | Uzbekistan;2020;8
 B017;Turkey;Alanya | Mediterranean Region | Turkey;2022;5
@@ -25,7 +25,7 @@ B024;Belarus;Minsk | Minsk | Belarus;2013;16
 B025;Montenegro;Becici | Budva Municipality | Montenegro;2015;16
 B027;Montenegro;Dobrota | Kotor Municipality | Montenegro;2015;4
 B028;Montenegro;Kotor | Kotor Municipality | Montenegro;2015;4
-B029;Montenegro;Montenegro;2015;4
+B029;Montenegro;Kotor | Kotor Municipality | Montenegro;2015;4
 B030;Montenegro;Budva | Bar Municipality | Montenegro;2018;4
 B031;Montenegro;Risan | Kotor Municipality | Montenegro;2015;1
 B032;Turkey;Cekmekoey | Marmara Region | Turkey;2023;3
@@ -52,7 +52,7 @@ B1009;Northern Cyprus;Kyrenia | Kyrenia District | Northern Cyprus;2025;1
 B1010;Montenegro;Herceg Novi | Herceg Novi | Montenegro;2010;4
 B1011;Lithuania;Vilnius | Vilnius County | Lithuania;2014;4
 B1012;Belarus;Haranski sielski Saviet | Minsk District | Belarus;2006;3
-B1013;UAE;UAE;2010;5
+B1013;UAE;Dubai | Dubai | UAE;2010;5
 B1014;Czech Republic;Prague | Prague | Czech Republic;2006;4
 B1015;Uzbekistan;Tashkent | Tashkent | Uzbekistan;2000;7
 B1016;Turkey;Alanya | Mediterranean Region | Turkey;1999;5
@@ -67,7 +67,7 @@ B1024;Montenegro;Becici | Budva Municipality | Montenegro;1993;16
 B1025;Montenegro;Dobrota | Kotor Municipality | Montenegro;2015;3
 B1026;Montenegro;Kotor | Kotor Municipality | Montenegro;2012;4
 B1027;Montenegro;Becici | Budva Municipality | Montenegro;2009;15
-B1028;Montenegro;Montenegro;2006;4
+B1028;Montenegro;Kotor | Kotor Municipality | Montenegro;2006;4
 B1029;Montenegro;Budva | Bar Municipality | Montenegro;2006;3
 B1030;Montenegro;Risan | Kotor Municipality | Montenegro;2000;1
 B1031;Turkey;Cekmekoey | Marmara Region | Turkey;2005;2
@@ -98,7 +98,7 @@ B1055;Northern Cyprus;Kyrenia | Kyrenia District | Northern Cyprus;2012;1
 B1056;Montenegro;Herceg Novi | Herceg Novi | Montenegro;1997;4
 B1057;Lithuania;Vilnius | Vilnius County | Lithuania;2001;4
 B1058;Belarus;Haranski sielski Saviet | Minsk District | Belarus;1993;3
-B1059;UAE;UAE;2022;5
+B1059;UAE;Dubai | Dubai | UAE;2022;5
 B1060;Czech Republic;Prague | Prague | Czech Republic;2018;4
 B1061;Uzbekistan;Tashkent | Tashkent | Uzbekistan;2012;7
 B1062;Turkey;Alanya | Mediterranean Region | Turkey;2011;5
@@ -113,7 +113,7 @@ B1070;Montenegro;Becici | Budva Municipality | Montenegro;2005;16
 B1071;Montenegro;Dobrota | Kotor Municipality | Montenegro;2002;3
 B1072;Montenegro;Kotor | Kotor Municipality | Montenegro;1999;4
 B1073;Montenegro;Becici | Budva Municipality | Montenegro;1996;15
-B1074;Montenegro;Montenegro;1993;4
+B1074;Montenegro;Kotor | Kotor Municipality | Montenegro;1993;4
 B1075;Montenegro;Budva | Bar Municipality | Montenegro;2018;3
 B1076;Montenegro;Risan | Kotor Municipality | Montenegro;2012;1
 B1077;Turkey;Cekmekoey | Marmara Region | Turkey;2017;2
@@ -144,7 +144,7 @@ B1101;Northern Cyprus;Kyrenia | Kyrenia District | Northern Cyprus;2024;1
 B1102;Montenegro;Herceg Novi | Herceg Novi | Montenegro;2009;4
 B1103;Lithuania;Vilnius | Vilnius County | Lithuania;2013;4
 B1104;Belarus;Haranski sielski Saviet | Minsk District | Belarus;2005;3
-B1105;UAE;UAE;2009;5
+B1105;UAE;Dubai | Dubai | UAE;2009;5
 B1106;Czech Republic;Prague | Prague | Czech Republic;2005;4
 B1107;Uzbekistan;Tashkent | Tashkent | Uzbekistan;1999;7
 B1108;Turkey;Alanya | Mediterranean Region | Turkey;1998;5
@@ -159,7 +159,7 @@ B1116;Montenegro;Becici | Budva Municipality | Montenegro;1992;16
 B1117;Montenegro;Dobrota | Kotor Municipality | Montenegro;2014;3
 B1118;Montenegro;Kotor | Kotor Municipality | Montenegro;2011;4
 B1119;Montenegro;Becici | Budva Municipality | Montenegro;2008;15
-B1120;Montenegro;Montenegro;2005;4
+B1120;Montenegro;Kotor | Kotor Municipality | Montenegro;2005;4
 B1121;Montenegro;Budva | Bar Municipality | Montenegro;2005;3
 B1122;Montenegro;Risan | Kotor Municipality | Montenegro;1999;1
 B1123;Turkey;Cekmekoey | Marmara Region | Turkey;2004;2
@@ -190,6 +190,6 @@ B1147;Northern Cyprus;Kyrenia | Kyrenia District | Northern Cyprus;2011;1
 B1148;Montenegro;Herceg Novi | Herceg Novi | Montenegro;1996;4
 B1149;Lithuania;Vilnius | Vilnius County | Lithuania;2000;4
 B1150;Belarus;Haranski sielski Saviet | Minsk District | Belarus;2017;3
-B1151;UAE;UAE;2021;5
+B1151;UAE;Dubai | Dubai | UAE;2021;5
 B1152;Czech Republic;Prague | Prague | Czech Republic;2017;4
 B1153;Uzbekistan;Tashkent | Tashkent | Uzbekistan;2011;7
