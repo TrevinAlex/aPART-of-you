@@ -9,6 +9,7 @@ build/
 .vite/
 *.local
 .svelte-kit/
+.vercel/
 
 # Environment (Supabase URL + anon key)
 .env
