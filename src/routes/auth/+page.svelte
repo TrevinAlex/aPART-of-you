@@ -27,7 +27,7 @@
         const result = await api.signIn(email.trim(), password);
         await appState.handleAuthed(result.user);
       }
-      await goto(appState.prefs ? '/' : '/preferences');
+      await goto(appState.isAdmin ? '/admin' : appState.prefs ? '/' : '/preferences');
     } catch (err) {
       error = err.message;
     }

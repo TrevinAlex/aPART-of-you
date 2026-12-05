@@ -8,6 +8,8 @@
 
   let { children } = $props();
 
+  let adminArea = $derived(page.url.pathname.startsWith('/admin'));
+
   const writeTitles = { insert: 'Insert', update: 'Update', delete: 'Delete' };
 
   onMount(() => {
@@ -17,13 +19,14 @@
   $effect(() => {
     if (appState.booting || appState.bootError) return;
     const path = page.url.pathname;
+    const onAdmin = path.startsWith('/admin');
 
     if (!appState.user && path !== '/auth') {
       goto('/auth');
-    } else if (appState.user && !appState.prefs && path !== '/preferences') {
+    } else if (appState.user && !appState.prefs && !onAdmin && path !== '/preferences') {
       goto('/preferences');
     } else if (appState.user && appState.prefs && path === '/auth') {
-      goto('/');
+      goto(appState.isAdmin ? '/admin' : '/');
     }
   });
 </script>
@@ -39,12 +42,12 @@
     <p class="err">{appState.bootError}</p>
     <button class="btn" onclick={() => location.reload()}>Try again</button>
   </div>
-{:else if (!appState.user && page.url.pathname !== '/auth') || (appState.user && !appState.prefs && page.url.pathname !== '/preferences')}
+{:else if !adminArea && ((!appState.user && page.url.pathname !== '/auth') || (appState.user && !appState.prefs && page.url.pathname !== '/preferences'))}
   <div class="splash">
     <span class="mark">a<span class="grad">PART</span>-of-you</span>
   </div>
 {:else}
-  {#if appState.user && appState.prefs}
+  {#if appState.user && appState.prefs && !adminArea}
     <Nav />
     <main>
       {@render children()}

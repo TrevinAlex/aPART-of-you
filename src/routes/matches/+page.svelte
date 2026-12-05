@@ -1,13 +1,29 @@
 <script>
   import { goto } from '$app/navigation';
+  import { onMount } from 'svelte';
   import { formatPrice } from '#lib/listings.js';
   import { appState } from '#lib/state/app.svelte.js';
+
+  onMount(() => {
+    appState.refreshSold().catch(() => {});
+  });
 
   let matches = $derived(appState.matches);
   let bought = $derived(appState.boughtIds);
 
-  const onbuy = (home) => appState.buy(home);
+  let confirming = $state(null);
+  let buying = $state(false);
+
+  const onbuy = (home) => (confirming = home);
   const onunmatch = (id) => appState.unmatch(id);
+
+  async function confirmBuy() {
+    if (!confirming) return;
+    buying = true;
+    const ok = await appState.buy(confirming);
+    buying = false;
+    if (ok) confirming = null;
+  }
   const ondiscover = () => goto('/');
 
   function meta(home) {
@@ -41,7 +57,7 @@
   {#if matches.length > 0}
     <div class="grid">
       {#each matches as home (home.id)}
-        <article class="match">
+        <article class="match" class:sold={appState.soldIds.has(home.id) && !bought.has(home.id)}>
           <a class="pic" href={home.url} target="_blank" rel="noreferrer noopener">
             <img src={home.image} alt={`${home.name} in ${home.place}`} loading="lazy" />
             <span class="badge">{formatPrice(home.price)}</span>
@@ -52,10 +68,13 @@
               {home.city ? `${home.city}, ${home.country}` : home.country}
             </p>
             <p class="meta">{meta(home)}</p>
+            {#if appState.soldIds.has(home.id) && !bought.has(home.id)}
+              <p class="sold-note">Uh oh, looks like someone got to it first.</p>
+            {/if}
             <div class="foot">
               {#if bought.has(home.id)}
                 <span class="bought" title="Bought homes never come back in the deck">Bought</span>
-              {:else}
+              {:else if !appState.soldIds.has(home.id)}
                 <button class="btn btn-primary buy" onclick={() => onbuy(home)}>Buy</button>
               {/if}
               <a class="btn btn-ghost open" href={home.url} target="_blank" rel="noreferrer noopener">
@@ -80,6 +99,27 @@
     </div>
   {/if}
 </div>
+
+{#if confirming}
+  <div class="modal-backdrop" role="presentation">
+    <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="buy-title">
+      <span class="pill">Confirm purchase</span>
+      <h2 id="buy-title">Buy {confirming.name}?</h2>
+      <p class="buy-copy">
+        After you buy this house, other users will not be able to find this home again. It leaves
+        every catalogue and shortlist, and this cannot be undone.
+      </p>
+      <div class="sheet-actions">
+        <button class="btn btn-primary" onclick={confirmBuy} disabled={buying}>
+          {buying ? 'Buying…' : `Buy for ${formatPrice(confirming.price)}`}
+        </button>
+        <button class="btn btn-ghost" onclick={() => (confirming = null)} disabled={buying}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .matches {
@@ -141,6 +181,19 @@
   .where { font-size: 0.8rem; color: var(--muted); }
   .meta { font-size: 0.74rem; color: var(--muted); }
 
+  .match.sold .pic img { filter: grayscale(0.75); opacity: 0.85; }
+  .sold-note {
+    margin-top: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--r-md);
+    background: rgba(255, 63, 108, 0.08);
+    border: 1px solid rgba(255, 63, 108, 0.22);
+    color: #b31f45;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; padding-top: 0.6rem; margin-left: -0.6rem; }
   .buy { font-size: 0.76rem; padding: 0.45rem 0.9rem; }
   .bought {
@@ -172,6 +225,33 @@
     border: 1px dashed var(--line);
     border-radius: var(--r-xl);
   }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: grid;
+    place-items: center;
+    padding: 1.1rem;
+    background: rgba(32, 18, 26, 0.48);
+    backdrop-filter: blur(3px);
+    overflow: auto;
+  }
+  .sheet {
+    width: min(440px, 100%);
+    display: grid;
+    gap: 0.9rem;
+    justify-items: start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: clamp(1.2rem, 3vw, 1.6rem);
+    box-shadow: var(--shadow-lg);
+  }
+  .sheet h2 { font-size: 1.5rem; }
+  .buy-copy { color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
+  .sheet-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .sheet-actions .btn-primary { min-width: 10rem; }
+
   .hearts { display: flex; gap: 0.4rem; font-size: 1.8rem; color: rgba(255, 63, 108, 0.5); }
   .hearts span:nth-child(2) { transform: translateY(-6px) scale(1.15); color: var(--rose); }
   .empty h2 { font-size: 1.8rem; }

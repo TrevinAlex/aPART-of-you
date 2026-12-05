@@ -29,6 +29,7 @@
 
   <nav class="links" aria-label="Main">
     <a class:active={pathname === '/'} href="/">Discover</a>
+    <a class:active={pathname === '/homes'} href="/homes">Homes</a>
     <a class:active={pathname === '/matches'} href="/matches">
       Matches
       {#if likesCount > 0}<span class="count">{likesCount}</span>{/if}
@@ -48,6 +49,10 @@
   <a class:active={pathname === '/'} href="/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9.5V20h13V9.5" /></svg>
     Discover
+  </a>
+  <a class:active={pathname === '/homes'} href="/homes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+    Homes
   </a>
   <a class:active={pathname === '/matches'} href="/matches">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z" /></svg>
@@ -176,7 +181,7 @@
       letter-spacing: 0.02em;
       color: var(--muted);
       text-decoration: none;
-      padding: 0.25rem 0.8rem;
+      padding: 0.25rem 0.55rem;
       border-radius: 14px;
     }
     .tabbar a.active { color: var(--ink); }

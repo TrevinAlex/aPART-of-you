@@ -1,5 +1,5 @@
 import { supabase, isLive } from '#lib/supabaseClient.js';
-import { demoListings } from '#lib/listings.js';
+import { demoListings, listingTitle } from '#lib/listings.js';
 
 export { isLive };
 
@@ -398,6 +398,161 @@ export const api = {
     return listing;
   },
 
+  /** Whether the signed-in account may use the admin console. */
+  async getIsAdmin(userId) {
+    if (!isLive) {
+      const record = Object.values(readState().users ?? {}).find((u) => u.id === userId);
+      return record?.email === 'admin@apartofyou';
+    }
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('is_admin')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return Boolean(data?.is_admin);
+  },
+
+  /**
+   * Admin edit: rewrites the building, the unit and the listing in place.
+   * The type is resolved first so a bad type changes nothing.
+   */
+  async updateListing(home, draft) {
+    const place = draft.city || draft.region || draft.country;
+    const area = Number(draft.area);
+    const living = draft.living === '' || draft.living == null ? area : Number(draft.living);
+    const built = draft.built === '' || draft.built == null ? null : Number(draft.built);
+
+    const updated = {
+      ...home,
+      name: `${draft.type} in ${place}`,
+      type: draft.type,
+      country: draft.country,
+      region: draft.region || null,
+      city: draft.city || null,
+      place,
+      price: Number(draft.price),
+      built,
+      floors: Number(draft.floors),
+      floor: Number(draft.floor),
+      rooms: Number(draft.rooms),
+      bedrooms: Number(draft.bedrooms),
+      bathrooms: Number(draft.bathrooms),
+      area,
+      living,
+      image: draft.image,
+      url: draft.url || null
+    };
+
+    if (!isLive) {
+      const state = readState();
+      state.listings = (state.listings ?? []).map((l) => (l.id === home.id ? updated : l));
+      writeState(state);
+      return updated;
+    }
+
+    const { data: typeRow, error: typeError } = await supabase
+      .from('property_types')
+      .select('property_type_id')
+      .eq('type_name', draft.type)
+      .maybeSingle();
+    if (typeError) throw new Error(typeError.message);
+    if (!typeRow) throw new Error(`"${draft.type}" is not a home type in the database.`);
+
+    const { error: buildingError } = await supabase
+      .from('buildings')
+      .update({
+        country_name: updated.country,
+        region: updated.region,
+        city: updated.city,
+        location: [draft.city, draft.region, draft.country].filter(Boolean).join(' | '),
+        construction_year: built,
+        total_floors: updated.floors
+      })
+      .eq('building_id', home.buildingId);
+    if (buildingError) throw new Error(buildingError.message);
+
+    const { error: propertyError } = await supabase
+      .from('properties')
+      .update({
+        property_type_id: typeRow.property_type_id,
+        floor: updated.floor,
+        rooms: updated.rooms,
+        bedrooms: updated.bedrooms,
+        bathrooms: updated.bathrooms,
+        total_area_m2: area,
+        living_area_m2: living
+      })
+      .eq('property_id', home.propertyId);
+    if (propertyError) throw new Error(propertyError.message);
+
+    const { error: listingError } = await supabase
+      .from('listings')
+      .update({
+        title: listingTitle(updated),
+        price_in_usd: updated.price,
+        image_url: updated.image,
+        listing_url: updated.url
+      })
+      .eq('listing_id', home.id);
+    if (listingError) throw new Error(listingError.message);
+
+    return updated;
+  },
+
+  /**
+   * Admin delete: drops the listing and its unit, then the building once no
+   * other unit points at it. Swipes and purchases cascade with the listing.
+   */
+  async deleteListing(home) {
+    if (!isLive) {
+      const state = readState();
+      state.listings = (state.listings ?? []).filter((l) => l.id !== home.id);
+      writeState(state);
+      return;
+    }
+
+    const { error: listingError } = await supabase
+      .from('listings')
+      .delete()
+      .eq('listing_id', home.id);
+    if (listingError) throw new Error(listingError.message);
+
+    if (home.propertyId) {
+      const { error: propertyError } = await supabase
+        .from('properties')
+        .delete()
+        .eq('property_id', home.propertyId);
+      if (propertyError) throw new Error(propertyError.message);
+    }
+
+    if (home.buildingId) {
+      const { data: left, error: leftError } = await supabase
+        .from('properties')
+        .select('property_id')
+        .eq('building_id', home.buildingId)
+        .limit(1);
+      if (leftError) throw new Error(leftError.message);
+      if (!left?.length) {
+        const { error: buildingError } = await supabase
+          .from('buildings')
+          .delete()
+          .eq('building_id', home.buildingId);
+        if (buildingError) throw new Error(buildingError.message);
+      }
+    }
+  },
+
+  /** Ids of every sold home, so the catalogue can hide them for all users. */
+  async getSoldListingIds() {
+    if (!isLive) {
+      return [...new Set((readState().purchases ?? []).map((purchase) => purchase.listing_id))];
+    }
+    const { data, error } = await supabase.rpc('bought_listing_ids');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
   async getPurchases(userId) {
     if (!isLive) {
       return (readState().purchases ?? []).filter((p) => p.user_id === userId);
@@ -415,6 +570,10 @@ export const api = {
     if (!isLive) {
       const state = readState();
       state.purchases = state.purchases ?? [];
+      const taken = state.purchases.some(
+        (p) => p.listing_id === listingId && p.user_id !== userId
+      );
+      if (taken) throw new Error('Uh oh, looks like someone got to it first.');
       if (!state.purchases.some((p) => p.user_id === userId && p.listing_id === listingId)) {
         state.purchases.push({ user_id: userId, listing_id: listingId });
       }
@@ -427,7 +586,13 @@ export const api = {
         { user_id: userId, listing_id: listingId },
         { onConflict: 'user_id,listing_id' }
       );
-    if (error) throw new Error(error.message);
+    if (error) {
+      // One purchase per listing: the second buyer hits the unique constraint.
+      if (error.code === '23505') {
+        throw new Error('Uh oh, looks like someone got to it first.');
+      }
+      throw new Error(error.message);
+    }
   },
 
   /** Wipes swipe history for the signed-in user so the deck starts over. Bought

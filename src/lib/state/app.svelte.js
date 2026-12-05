@@ -5,10 +5,12 @@ class AppState {
   booting = $state(true);
   bootError = $state('');
   user = $state(null);
+  isAdmin = $state(false);
   prefs = $state(null);
   listings = $state([]);
   swipes = $state([]);
   purchases = $state([]);
+  soldIds = $state(new Set());
   toast = $state('');
   writeError = $state(null);
 
@@ -26,6 +28,7 @@ class AppState {
     return this.listings.filter((listing) => {
       if (seen.has(listing.id)) return false;
       if (this.boughtIds.has(listing.id)) return false;
+      if (this.soldIds.has(listing.id)) return false;
       if (
         this.prefs.country_name &&
         this.prefs.country_name !== 'Any country' &&
@@ -60,16 +63,27 @@ class AppState {
   };
 
   hydrate = async (userId) => {
-    const [loadedPrefs, loadedListings, loadedSwipes, loadedPurchases] = await Promise.all([
-      api.getPreferences(userId),
-      api.getListings(),
-      api.getSwipes(userId),
-      api.getPurchases(userId)
-    ]);
+    const [loadedPrefs, loadedListings, loadedSwipes, loadedPurchases, admin, sold] =
+      await Promise.all([
+        api.getPreferences(userId),
+        api.getListings(),
+        api.getSwipes(userId),
+        api.getPurchases(userId),
+        api.getIsAdmin(userId),
+        api.getSoldListingIds()
+      ]);
     this.prefs = loadedPrefs;
     this.listings = loadedListings;
     this.swipes = loadedSwipes;
     this.purchases = loadedPurchases.map((purchase) => purchase.listing_id);
+    this.isAdmin = admin;
+    this.soldIds = new Set(sold);
+  };
+
+  /** Re-reads which homes are sold, e.g. before showing the shortlist. */
+  refreshSold = async () => {
+    if (!this.user) return;
+    this.soldIds = new Set(await api.getSoldListingIds());
   };
 
   handleAuthed = async (authedUser) => {
@@ -111,6 +125,33 @@ class AppState {
     }
   };
 
+  /** Admin console: edits a catalogue home in place. */
+  updateHouse = async (home, draft) => {
+    try {
+      const updated = await api.updateListing(home, draft);
+      this.listings = this.listings.map((l) => (l.id === home.id ? updated : l));
+      this.flash(`Updated ${updated.name}.`);
+      return true;
+    } catch (error) {
+      this.writeError = { kind: 'update', message: error.message || 'That home was not updated.' };
+      return false;
+    }
+  };
+
+  /** Admin console: deletes a catalogue home and its unit/building. */
+  removeHouse = async (home) => {
+    try {
+      await api.deleteListing(home);
+      this.listings = this.listings.filter((l) => l.id !== home.id);
+      this.swipes = this.swipes.filter((s) => s.listing_id !== home.id);
+      this.flash(`Deleted ${home.name}.`);
+      return true;
+    } catch (error) {
+      this.writeError = { kind: 'delete', message: error.message || 'That home was not deleted.' };
+      return false;
+    }
+  };
+
   handleSwipe = async (listingId, direction) => {
     const optimistic = [
       ...this.swipes.filter((s) => s.listing_id !== listingId),
@@ -143,9 +184,13 @@ class AppState {
     try {
       await api.buyListing(this.user.id, home.id);
       this.purchases = [...this.purchases, home.id];
+      this.soldIds = new Set([...this.soldIds, home.id]);
       this.flash(`Bought ${home.name} — it won't show up again.`);
+      return true;
     } catch (error) {
+      this.refreshSold().catch(() => {});
       this.writeError = { kind: 'insert', message: error.message || 'That purchase was not recorded.' };
+      return false;
     }
   };
 
@@ -162,10 +207,12 @@ class AppState {
   signOut = async () => {
     await api.signOut();
     this.user = null;
+    this.isAdmin = false;
     this.prefs = null;
     this.swipes = [];
     this.listings = [];
     this.purchases = [];
+    this.soldIds = new Set();
   };
 }
 
