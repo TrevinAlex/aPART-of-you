@@ -29,7 +29,7 @@
 
   <nav class="links" aria-label="Main">
     <a class:active={pathname === '/'} href="/">Discover</a>
-    <a class:active={pathname === '/homes'} href="/homes">Homes</a>
+    <a class:active={pathname.startsWith('/homes')} href="/homes">Homes</a>
     <a class:active={pathname === '/matches'} href="/matches">
       Matches
       {#if likesCount > 0}<span class="count">{likesCount}</span>{/if}
@@ -50,7 +50,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9.5V20h13V9.5" /></svg>
     Discover
   </a>
-  <a class:active={pathname === '/homes'} href="/homes">
+  <a class:active={pathname.startsWith('/homes')} href="/homes">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
     Homes
   </a>

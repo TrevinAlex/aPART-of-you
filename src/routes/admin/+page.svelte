@@ -1,8 +1,10 @@
 <script>
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
+  import Dropdown from '#lib/Dropdown.svelte';
   import ListingTable from '#lib/ListingTable.svelte';
-  import { propertyTypes } from '#lib/listings.js';
+  import { api } from '#lib/api.js';
+  import { countries, propertyTypes } from '#lib/listings.js';
   import { appState } from '#lib/state/app.svelte.js';
 
   let query = $state('');
@@ -13,6 +15,9 @@
   let confirmBusy = $state(false);
   let refreshing = $state(false);
   let formError = $state('');
+  let confirmingUpdate = $state(false);
+  let audience = $state([]);
+  let audienceBusy = $state(false);
 
   onMount(() => {
     appState.refreshSold().catch(() => {});
@@ -32,6 +37,14 @@
   });
 
   let typeCount = $derived(new Set(listings.map((home) => home.type)).size);
+  let countryOptions = $derived.by(() => {
+    const set = new Set([
+      ...countries,
+      ...appState.listings.map((home) => home.country).filter(Boolean)
+    ]);
+    if (draft?.country) set.add(draft.country);
+    return [...set].sort();
+  });
 
   async function signOut() {
     await appState.signOut();
@@ -88,6 +101,18 @@
     return list;
   }
 
+  /** People already attached to a listing, so the admin can warn them. */
+  async function loadAudience(listingId) {
+    audience = [];
+    audienceBusy = true;
+    try {
+      audience = await api.getListingAudience(listingId);
+    } catch {
+      audience = [];
+    }
+    audienceBusy = false;
+  }
+
   async function save(event) {
     event.preventDefault();
     const list = problems();
@@ -95,11 +120,24 @@
       formError = list.join(' ');
       return;
     }
-    saving = true;
     formError = '';
+    confirmingUpdate = true;
+    await loadAudience(editing.id);
+  }
+
+  async function confirmUpdate() {
+    saving = true;
     const ok = await appState.updateHouse(editing, { ...draft });
     saving = false;
-    if (ok) editing = null;
+    if (ok) {
+      confirmingUpdate = false;
+      editing = null;
+    }
+  }
+
+  function startDelete(home) {
+    deleting = home;
+    loadAudience(home.id);
   }
 
   async function confirmDelete() {
@@ -113,7 +151,6 @@
 <div class="admin">
   <header class="head">
     <div>
-      <span class="pill">Admin</span>
       <h1>Listing catalogue</h1>
       <p>
         {#if appState.user && appState.isAdmin}
@@ -177,7 +214,7 @@
       <ListingTable
         homes={filtered}
         onedit={startEdit}
-        ondelete={(home) => (deleting = home)}
+        ondelete={startDelete}
       />
     {/if}
   {/if}
@@ -196,22 +233,18 @@
       </header>
 
       <div class="grid">
-        <label class="field">
+        <div class="field">
           <span>Home type</span>
-          <select bind:value={draft.type}>
-            {#each propertyTypes as kind}
-              <option value={kind}>{kind}</option>
-            {/each}
-          </select>
-        </label>
+          <Dropdown bind:value={draft.type} options={propertyTypes} label="Home type" />
+        </div>
         <label class="field">
           <span>Price (USD)</span>
           <input type="number" min="1" step="1" bind:value={draft.price} />
         </label>
-        <label class="field">
+        <div class="field">
           <span>Country</span>
-          <input type="text" bind:value={draft.country} />
-        </label>
+          <Dropdown bind:value={draft.country} options={countryOptions} label="Country" />
+        </div>
         <label class="field">
           <span>Region</span>
           <input type="text" bind:value={draft.region} />
@@ -281,14 +314,81 @@
       <h2 id="delete-title">Remove {deleting.name}?</h2>
       <p>
         This deletes {deleting.id}, its unit and its swipes and purchases. The building goes too when
-        no other unit is left in it. This cannot be undone.
+        no other unit is left in it. Anyone who saved or bought it loses it for good. This cannot be
+        undone.
       </p>
+      {#if audienceBusy}
+        <p class="note">Checking who is attached to this home…</p>
+      {:else if audience.length}
+        <div class="audience">
+          <p class="audience-head">Affected — let them know before you delete:</p>
+          <ul>
+            {#each audience as person}
+              <li>
+                <span class="mail">{person.email}</span>
+                <span class="reason" class:bought={person.reason === 'bought'}>
+                  {person.reason === 'bought' ? 'bought it' : 'saved it'}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {:else}
+        <p class="note">Nobody has saved or bought this home, so there is no one to inform.</p>
+      {/if}
       <div class="sheet-actions">
-        <button class="btn btn-primary danger-solid" onclick={confirmDelete} disabled={confirmBusy}>
+        <button
+          class="btn btn-primary danger-solid"
+          onclick={confirmDelete}
+          disabled={confirmBusy || audienceBusy}
+        >
           {confirmBusy ? 'Deleting…' : 'Delete listing'}
         </button>
         <button class="btn btn-ghost" onclick={() => (deleting = null)} disabled={confirmBusy}>
           Keep it
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if confirmingUpdate && editing}
+  <div class="modal-backdrop stacked" role="presentation">
+    <div class="sheet confirm" role="alertdialog" aria-modal="true" aria-labelledby="update-title">
+      <span class="pill">Before you save</span>
+      <h2 id="update-title">Update {editing.name}?</h2>
+      <p>
+        People who saved or bought this home will see the new details — a new price or address shows
+        up in their matches without them being asked.
+      </p>
+      {#if audienceBusy}
+        <p class="note">Checking who is attached to this home…</p>
+      {:else if audience.length}
+        <div class="audience">
+          <p class="audience-head">
+            Tell {audience.length === 1 ? 'this person' : `these ${audience.length} people`} before you
+            continue:
+          </p>
+          <ul>
+            {#each audience as person}
+              <li>
+                <span class="mail">{person.email}</span>
+                <span class="reason" class:bought={person.reason === 'bought'}>
+                  {person.reason === 'bought' ? 'bought it' : 'saved it'}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {:else}
+        <p class="note">Nobody has saved or bought this home, so there is no one to inform.</p>
+      {/if}
+      <div class="sheet-actions">
+        <button class="btn btn-primary" onclick={confirmUpdate} disabled={saving || audienceBusy}>
+          {saving ? 'Saving…' : 'Save and continue'}
+        </button>
+        <button class="btn btn-ghost" onclick={() => (confirmingUpdate = false)} disabled={saving}>
+          Go back
         </button>
       </div>
     </div>
@@ -378,6 +478,45 @@
 
   .sub { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 0.1rem; }
 
+  .modal-backdrop.stacked { z-index: 60; }
+
+  .audience {
+    display: grid;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    border-radius: var(--r-md);
+    background: rgba(255, 63, 108, 0.07);
+    border: 1px solid rgba(255, 63, 108, 0.2);
+  }
+  .audience-head { font-size: 0.8rem; color: #8a2340; font-weight: 600; }
+  .audience ul { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+  .audience li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .audience .mail {
+    font-size: 0.82rem;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  .audience .reason {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 999px;
+    padding: 0.15rem 0.5rem;
+    white-space: nowrap;
+  }
+  .audience .reason.bought { color: #8a2340; border-color: rgba(255, 63, 108, 0.3); }
+
   .danger-solid { background: #b31f45; color: #fff; border-color: transparent; }
   .danger-solid:hover { box-shadow: 0 16px 30px -16px rgba(179, 31, 69, 0.8); }
 
@@ -435,15 +574,14 @@
     gap: 0.8rem;
   }
   .grid .wide { grid-column: 1 / -1; }
-  .field span {
+  .field > span {
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
     color: var(--muted);
   }
-  .field input,
-  .field select { padding: 0.7rem 0.85rem; font-size: 0.88rem; }
+  .field input { padding: 0.7rem 0.85rem; font-size: 0.88rem; }
 
   .sheet-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   .sheet-actions .btn-primary { min-width: 11rem; }

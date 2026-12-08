@@ -26,6 +26,7 @@
   let typeCount = $derived(new Set(listings.map((home) => home.type)).size);
 
   const ondiscover = () => goto('/');
+  const onopen = (home) => goto(`/homes/${encodeURIComponent(home.id)}`);
 </script>
 
 <div class="homes">
@@ -63,7 +64,7 @@
       {#if query}<button class="btn" onclick={() => (query = '')}>Clear filter</button>{/if}
     </div>
   {:else}
-    <ListingTable homes={filtered} />
+    <ListingTable homes={filtered} {onopen} />
   {/if}
 </div>
 

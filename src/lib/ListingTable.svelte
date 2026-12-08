@@ -1,7 +1,7 @@
 <script>
   import { formatPrice } from '#lib/listings.js';
 
-  let { homes = [], onedit = null, ondelete = null } = $props();
+  let { homes = [], onedit = null, ondelete = null, onopen = null } = $props();
 
   let hasActions = $derived(Boolean(onedit || ondelete));
 </script>
@@ -25,7 +25,11 @@
     </thead>
     <tbody>
       {#each homes as home (home.id)}
-        <tr>
+        <tr
+          class:clickable={Boolean(onopen)}
+          onclick={(event) =>
+            onopen && !event.target.closest('a, button') && onopen(home)}
+        >
           <td>
             <div class="home">
               {#if home.image}
@@ -34,7 +38,16 @@
                 <span class="noimg" aria-hidden="true">?</span>
               {/if}
               <div>
-                <strong>{home.name}</strong>
+                <strong>
+                  {#if onopen}
+                    <a
+                      href={`/homes/${encodeURIComponent(home.id)}`}
+                      onclick={(event) => event.stopPropagation()}>{home.name}</a
+                    >
+                  {:else}
+                    {home.name}
+                  {/if}
+                </strong>
                 <span class="sub">{home.id}</span>
               </div>
             </div>
@@ -114,6 +127,9 @@
     vertical-align: middle;
   }
   tbody tr:hover { background: rgba(255, 63, 108, 0.035); }
+  tbody tr.clickable { cursor: pointer; }
+  .home a { color: inherit; text-decoration: none; }
+  .home a:hover { text-decoration: underline; }
   tbody tr:last-child td { border-bottom: 0; }
 
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,5 +1,6 @@
 <script>
   import { countries, propertyTypes, budgetCeiling, formatPrice } from './listings.js';
+  import { appState } from './state/app.svelte.js';
 
   let { initial = null, onboarding = false, onsave, oncancel } = $props();
 
@@ -28,6 +29,14 @@
     minBeds = initial?.min_bedrooms ?? 0;
     types = initial?.types ? [...initial.types] : [];
     moveIn = initial?.move_in ?? 'Right away';
+  });
+
+  // Countries come from the seed catalogue plus anything added or edited since,
+  // so a home added from the app is reachable from here too.
+  let countryOptions = $derived.by(() => {
+    const set = new Set([...countries, ...appState.listings.map((home) => home.country).filter(Boolean)]);
+    if (countryName && countryName !== 'Any country') set.add(countryName);
+    return [...set].sort();
   });
 
   const step = 5000;
@@ -89,7 +98,7 @@
     <section class="block">
       <div class="block-head"><span class="num">01</span><h2>Where</h2></div>
       <div class="chips">
-        {#each ['Any country', ...countries] as option}
+        {#each ['Any country', ...countryOptions] as option}
           <button
             type="button"
             class="chip"

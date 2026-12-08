@@ -543,6 +543,36 @@ export const api = {
     }
   },
 
+  /**
+   * Who is already attached to a listing: people who saved it and whoever
+   * bought it. The admin console warns about them before an edit or delete.
+   */
+  async getListingAudience(listingId) {
+    if (!isLive) {
+      const state = readState();
+      const people = new Map();
+      for (const swipe of state.swipes ?? []) {
+        if (swipe.listing_id === listingId && swipe.direction === 'like') {
+          people.set(swipe.user_id, 'saved');
+        }
+      }
+      for (const purchase of state.purchases ?? []) {
+        if (purchase.listing_id === listingId) people.set(purchase.user_id, 'bought');
+      }
+      return [...people].map(([id, reason]) => {
+        const record = Object.values(state.users ?? {}).find((user) => user.id === id);
+        return { email: record?.email ?? 'unknown', full_name: record?.name ?? '', reason };
+      });
+    }
+    const { data, error } = await supabase.rpc('listing_audience', { p_listing_id: listingId });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({
+      email: row.email,
+      full_name: row.full_name ?? '',
+      reason: row.reason
+    }));
+  },
+
   /** Ids of every sold home, so the catalogue can hide them for all users. */
   async getSoldListingIds() {
     if (!isLive) {
