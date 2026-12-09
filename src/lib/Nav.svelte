@@ -41,7 +41,10 @@
   <div class="me">
     {#if !isLive}<span class="pill" title="Sample listings stored in this browser">Demo data</span>{/if}
     <span class="avatar" title={appState.user?.email}>{initials}</span>
-    <button class="btn btn-ghost signout" onclick={handleSignOut}>Sign out</button>
+    <button class="btn btn-ghost signout" onclick={handleSignOut}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5h4v14h-4M10 8l-4 4 4 4M6 12h9" /></svg>
+      Sign out
+    </button>
   </div>
 </header>
 
@@ -157,8 +160,26 @@
 
   @media (max-width: 860px) {
     .links { display: none; }
-    .signout { display: none; }
-    .topbar { justify-content: space-between; }
+    .topbar { justify-content: space-between; gap: 0.6rem; padding-block: 0.8rem; }
+    .me { gap: 0.45rem; }
+    .pill { display: none; }
+    .signout {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      padding: 0.45rem 0.6rem;
+      white-space: nowrap;
+    }
+    .signout svg {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
 
     .tabbar {
       position: fixed;
