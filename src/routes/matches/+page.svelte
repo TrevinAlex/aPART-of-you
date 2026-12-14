@@ -6,16 +6,27 @@
 
   onMount(() => {
     appState.refreshSold().catch(() => {});
+    appState.refreshPurchases().catch(() => {});
   });
 
   let matches = $derived(appState.matches);
   let bought = $derived(appState.boughtIds);
+  let pending = $derived(appState.pendingIds);
+  let declined = $derived(appState.rejectedIds);
 
   let confirming = $state(null);
   let buying = $state(false);
+  let cancelling = $state(null);
 
   const onbuy = (home) => (confirming = home);
   const onunmatch = (id) => appState.unmatch(id);
+
+  async function cancel(home) {
+    cancelling = home.id;
+    await appState.cancelRequest(home);
+    cancelling = null;
+  }
+  const cardUrl = (home) => `/homes/${encodeURIComponent(home.id)}`;
 
   async function confirmBuy() {
     if (!confirming) return;
@@ -63,17 +74,30 @@
             <span class="badge">{formatPrice(home.price)}</span>
           </a>
           <div class="body">
-            <h2>{home.name}</h2>
+            <h2><a href={cardUrl(home)}>{home.name}</a></h2>
             <p class="where">
               {home.city ? `${home.city}, ${home.country}` : home.country}
             </p>
             <p class="meta">{meta(home)}</p>
             {#if appState.soldIds.has(home.id) && !bought.has(home.id)}
               <p class="sold-note">Uh oh, looks like someone got to it first.</p>
+            {:else if pending.has(home.id)}
+              <p class="pending-note">Waiting for an admin to confirm your purchase.</p>
+            {:else if declined.has(home.id)}
+              <p class="declined-note">An admin declined your request. You can ask again.</p>
             {/if}
             <div class="foot">
               {#if bought.has(home.id)}
                 <span class="bought" title="Bought homes never come back in the deck">Bought</span>
+              {:else if pending.has(home.id)}
+                <span class="pending" title="An admin must confirm this purchase">Pending</span>
+                <button
+                  class="btn btn-ghost cancel"
+                  onclick={() => cancel(home)}
+                  disabled={cancelling === home.id}
+                >
+                  {cancelling === home.id ? 'Cancelling…' : 'Cancel request'}
+                </button>
               {:else if !appState.soldIds.has(home.id)}
                 <button class="btn btn-primary buy" onclick={() => onbuy(home)}>Buy</button>
               {/if}
@@ -106,12 +130,12 @@
       <span class="pill">Confirm purchase</span>
       <h2 id="buy-title">Buy {confirming.name}?</h2>
       <p class="buy-copy">
-        After you buy this house, other users will not be able to find this home again. It leaves
-        every catalogue and shortlist, and this cannot be undone.
+        An admin must confirm your purchase first. After they do, other users will not be able to
+        find this home again. It leaves every catalogue and shortlist, and this cannot be undone.
       </p>
       <div class="sheet-actions">
         <button class="btn btn-primary" onclick={confirmBuy} disabled={buying}>
-          {buying ? 'Buying…' : `Buy for ${formatPrice(confirming.price)}`}
+          {buying ? 'Sending…' : `Request ${formatPrice(confirming.price)}`}
         </button>
         <button class="btn btn-ghost" onclick={() => (confirming = null)} disabled={buying}>
           Cancel
@@ -178,10 +202,11 @@
 
   .body { padding: 1rem 1.1rem 1.05rem; display: grid; gap: 0.25rem; }
   .body h2 { font-size: 1.2rem; }
+  .body h2 a { color: inherit; text-decoration: none; }
+  .body h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .where { font-size: 0.8rem; color: var(--muted); }
   .meta { font-size: 0.74rem; color: var(--muted); }
 
-  .match.sold .pic img { filter: grayscale(0.75); opacity: 0.85; }
   .sold-note {
     margin-top: 0.35rem;
     padding: 0.5rem 0.65rem;
@@ -192,6 +217,46 @@
     font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.4;
+  }
+  .match.sold .pic img { filter: grayscale(0.75); opacity: 0.85; }
+
+  .pending-note {
+    margin-top: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--r-md);
+    background: rgba(255, 176, 61, 0.12);
+    border: 1px solid rgba(196, 125, 5, 0.26);
+    color: #8a5a06;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .declined-note {
+    margin-top: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--r-md);
+    background: rgba(36, 26, 32, 0.05);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .cancel { font-size: 0.76rem; padding: 0.45rem 0.6rem; color: var(--muted); }
+  .cancel:hover { color: #b31f45; background: rgba(255, 63, 108, 0.07); }
+
+  .pending {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8a5a06;
+    background: rgba(255, 176, 61, 0.14);
+    border: 1px solid rgba(196, 125, 5, 0.3);
   }
 
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; padding-top: 0.6rem; margin-left: -0.6rem; }

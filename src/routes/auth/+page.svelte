@@ -38,6 +38,23 @@
     mode = next;
     error = '';
   }
+
+  /** Demo shortcut for the fixed admin account. */
+  async function adminDemo() {
+    error = '';
+    busy = true;
+    mode = 'login';
+    email = 'admin@apartofyou';
+    password = 'admin123';
+    try {
+      const result = await api.signIn(email, password);
+      await appState.handleAuthed(result.user);
+      await goto('/admin');
+    } catch (err) {
+      error = err.message;
+    }
+    busy = false;
+  }
 </script>
 
 <div class="auth">
@@ -143,6 +160,16 @@
           {busy ? 'One moment…' : mode === 'signup' ? 'Create my account' : 'Log in'}
         </button>
       </form>
+
+      <div class="demo-login">
+        <span class="or"><span>or</span></span>
+        <button class="btn btn-block demo-admin" type="button" onclick={adminDemo} disabled={busy}>
+          Admin demo login
+        </button>
+        <p class="demo-hint">
+          Signs in as <strong>admin@apartofyou</strong> to confirm purchases.
+        </p>
+      </div>
 
       <p class="switch">
         {mode === 'signup' ? 'Already have an account?' : 'New to aPART-of-you?'}
@@ -342,6 +369,27 @@
   .card-head p { color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
 
   form { display: grid; gap: 0.9rem; }
+
+  .demo-login { display: grid; gap: 0.55rem; }
+  .or {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .or::before,
+  .or::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .demo-admin { font-size: 0.86rem; padding: 0.7rem 1rem; }
+  .demo-hint { text-align: center; font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+  .demo-hint strong { color: var(--ink); font-weight: 600; }
 
   .switch {
     text-align: center;

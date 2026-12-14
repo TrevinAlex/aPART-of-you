@@ -19,7 +19,17 @@ class AppState {
   likes = $derived(this.swipes.filter((s) => s.direction === 'like'));
   passes = $derived(this.swipes.filter((s) => s.direction === 'pass').length);
   matchedIds = $derived(new Set(this.likes.map((s) => s.listing_id)));
-  boughtIds = $derived(new Set(this.purchases));
+  boughtIds = $derived(
+    new Set(this.purchases.filter((p) => p.status === 'approved').map((p) => p.listing_id))
+  );
+  pendingIds = $derived(
+    new Set(this.purchases.filter((p) => p.status === 'pending').map((p) => p.listing_id))
+  );
+  rejectedIds = $derived(
+    new Set(this.purchases.filter((p) => p.status === 'rejected').map((p) => p.listing_id))
+  );
+  /** Anything the user already asked for stays out of the deck. */
+  requestedIds = $derived(new Set(this.purchases.map((p) => p.listing_id)));
   matches = $derived(this.listings.filter((l) => this.matchedIds.has(l.id)));
 
   deck = $derived.by(() => {
@@ -27,7 +37,7 @@ class AppState {
     const seen = new Set(this.swipes.map((s) => s.listing_id));
     return this.listings.filter((listing) => {
       if (seen.has(listing.id)) return false;
-      if (this.boughtIds.has(listing.id)) return false;
+      if (this.requestedIds.has(listing.id)) return false;
       if (this.soldIds.has(listing.id)) return false;
       if (
         this.prefs.country_name &&
@@ -75,7 +85,10 @@ class AppState {
     this.prefs = loadedPrefs;
     this.listings = loadedListings;
     this.swipes = loadedSwipes;
-    this.purchases = loadedPurchases.map((purchase) => purchase.listing_id);
+    this.purchases = loadedPurchases.map((purchase) => ({
+      listing_id: purchase.listing_id,
+      status: purchase.status ?? 'approved'
+    }));
     this.isAdmin = admin;
     this.soldIds = new Set(sold);
   };
@@ -84,6 +97,16 @@ class AppState {
   refreshSold = async () => {
     if (!this.user) return;
     this.soldIds = new Set(await api.getSoldListingIds());
+  };
+
+  /** Re-reads the caller's purchase rows, so a new decision from an admin shows. */
+  refreshPurchases = async () => {
+    if (!this.user) return;
+    const rows = await api.getPurchases(this.user.id);
+    this.purchases = rows.map((row) => ({
+      listing_id: row.listing_id,
+      status: row.status ?? 'approved'
+    }));
   };
 
   handleAuthed = async (authedUser) => {
@@ -180,16 +203,50 @@ class AppState {
     }
   };
 
+  /** Asks an admin to confirm a purchase; only then is the home sold. */
   buy = async (home) => {
     try {
-      await api.buyListing(this.user.id, home.id);
-      this.purchases = [...this.purchases, home.id];
-      this.soldIds = new Set([...this.soldIds, home.id]);
-      this.flash(`Bought ${home.name} — it won't show up again.`);
+      const result = await api.requestPurchase(this.user.id, home.id);
+      if (result === 'sold') {
+        await this.refreshSold();
+        this.writeError = {
+          kind: 'insert',
+          message: 'Uh oh, looks like someone got to it first.'
+        };
+        return false;
+      }
+      if (result === 'missing') {
+        this.writeError = {
+          kind: 'insert',
+          message: 'That home is no longer in the catalogue.'
+        };
+        return false;
+      }
+      this.purchases = [
+        ...this.purchases.filter((p) => p.listing_id !== home.id),
+        { listing_id: home.id, status: 'pending' }
+      ];
+      this.flash(`Request sent — an admin will confirm ${home.name}.`);
       return true;
     } catch (error) {
       this.refreshSold().catch(() => {});
       this.writeError = { kind: 'insert', message: error.message || 'That purchase was not recorded.' };
+      return false;
+    }
+  };
+
+  /** Takes back a waiting request, so the home can be asked for again. */
+  cancelRequest = async (home) => {
+    try {
+      await api.cancelPurchaseRequest(this.user.id, home.id);
+      this.purchases = this.purchases.filter((p) => p.listing_id !== home.id);
+      this.flash(`Request for ${home.name} cancelled — you can ask again.`);
+      return true;
+    } catch (error) {
+      this.writeError = {
+        kind: 'delete',
+        message: error.message || 'That request was not cancelled.'
+      };
       return false;
     }
   };

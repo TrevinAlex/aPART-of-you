@@ -18,9 +18,13 @@
   let confirmingUpdate = $state(false);
   let audience = $state([]);
   let audienceBusy = $state(false);
+  let requests = $state([]);
+  let requestsBusy = $state(false);
+  let deciding = $state('');
 
   onMount(() => {
     appState.refreshSold().catch(() => {});
+    loadRequests();
   });
 
   let listings = $derived(appState.listings.filter((home) => !appState.soldIds.has(home.id)));
@@ -55,6 +59,7 @@
     refreshing = true;
     try {
       await appState.hydrate(appState.user.id);
+      await loadRequests();
       appState.flash('Catalogue reloaded.');
     } catch (error) {
       appState.writeError = { kind: 'update', message: error.message || 'The catalogue could not be reloaded.' };
@@ -99,6 +104,56 @@
     if (!(n(draft.rooms) >= 1)) list.push('A home needs at least 1 room.');
     if (!String(draft.image).trim()) list.push('A photo URL is required.');
     return list;
+  }
+
+  /** Purchase requests waiting for a yes or a no. */
+  async function loadRequests() {
+    if (!appState.isAdmin) return;
+    requestsBusy = true;
+    try {
+      requests = await api.getPurchaseRequests();
+    } catch {
+      requests = [];
+    }
+    requestsBusy = false;
+  }
+
+  const homeFor = (listingId) => appState.listings.find((home) => home.id === listingId);
+
+  function reasonLabel(person) {
+    if (person.reason === 'bought') return 'bought it';
+    if (person.reason === 'asked') return 'asked to buy it';
+    return 'saved it';
+  }
+
+  async function decide(request, approve) {
+    const key = `${request.user_id}:${request.listing_id}`;
+    deciding = key;
+    try {
+      const result = await api.decidePurchase(request.user_id, request.listing_id, approve);
+      if (result === 'approved') {
+        await appState.refreshSold();
+        const home = homeFor(request.listing_id);
+        appState.flash(`Approved — ${home?.name ?? request.listing_id} is sold.`);
+      } else if (result === 'sold') {
+        await appState.refreshSold();
+        appState.writeError = {
+          kind: 'update',
+          message: 'Uh oh, someone else already owns that home.'
+        };
+      } else if (result === 'missing') {
+        appState.flash('That request is gone.');
+      } else {
+        appState.flash('Request declined.');
+      }
+    } catch (error) {
+      appState.writeError = {
+        kind: 'update',
+        message: error.message || 'The request was not updated.'
+      };
+    }
+    deciding = '';
+    await loadRequests();
   }
 
   /** People already attached to a listing, so the admin can warn them. */
@@ -191,6 +246,41 @@
       </div>
     </div>
   {:else}
+    {#if requests.length > 0}
+      <section class="requests" aria-label="Purchase requests">
+        <header class="requests-head">
+          <div>
+            <span class="pill">Needs your yes</span>
+            <h2>{requests.length} {requests.length === 1 ? 'purchase' : 'purchases'} waiting</h2>
+            <p>A home is only sold after you confirm it.</p>
+          </div>
+          <button class="btn btn-ghost" onclick={loadRequests} disabled={requestsBusy}>
+            {requestsBusy ? 'Checking…' : 'Refresh'}
+          </button>
+        </header>
+        <ul>
+          {#each requests as request (request.user_id + request.listing_id)}
+            {@const home = homeFor(request.listing_id)}
+            {@const key = `${request.user_id}:${request.listing_id}`}
+            <li>
+              <div class="who">
+                <strong>{home?.name ?? request.listing_id}</strong>
+                <span class="sub">{request.email}</span>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-primary small" onclick={() => decide(request, true)} disabled={deciding === key}>
+                  {deciding === key ? 'Saving…' : 'Confirm'}
+                </button>
+                <button class="btn btn-ghost small" onclick={() => decide(request, false)} disabled={deciding === key}>
+                  Decline
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
     <div class="toolbar">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
@@ -326,8 +416,8 @@
             {#each audience as person}
               <li>
                 <span class="mail">{person.email}</span>
-                <span class="reason" class:bought={person.reason === 'bought'}>
-                  {person.reason === 'bought' ? 'bought it' : 'saved it'}
+                <span class="reason" class:bought={person.reason !== 'saved'}>
+                  {reasonLabel(person)}
                 </span>
               </li>
             {/each}
@@ -373,8 +463,8 @@
             {#each audience as person}
               <li>
                 <span class="mail">{person.email}</span>
-                <span class="reason" class:bought={person.reason === 'bought'}>
-                  {person.reason === 'bought' ? 'bought it' : 'saved it'}
+                <span class="reason" class:bought={person.reason !== 'saved'}>
+                  {reasonLabel(person)}
                 </span>
               </li>
             {/each}
@@ -439,6 +529,41 @@
     padding: 0.1rem 0.3rem;
     border-radius: 5px;
   }
+
+  .requests {
+    display: grid;
+    gap: 0.8rem;
+    background: var(--card);
+    border: 1px solid rgba(196, 125, 5, 0.3);
+    border-radius: var(--r-lg);
+    padding: clamp(1rem, 2.5vw, 1.3rem);
+    box-shadow: var(--shadow-lg);
+  }
+  .requests-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+  }
+  .requests-head h2 { font-size: 1.3rem; margin: 0.45rem 0 0.15rem; }
+  .requests-head p { font-size: 0.82rem; color: var(--muted); }
+  .requests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+  .requests li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--r-md);
+    background: rgba(255, 176, 61, 0.08);
+    border: 1px solid rgba(196, 125, 5, 0.18);
+  }
+  .requests .who { display: grid; gap: 0.1rem; min-width: 12rem; }
+  .requests .who strong { font-size: 0.86rem; }
+  .requests .row-actions { display: flex; gap: 0.35rem; }
+  .requests .btn.small { font-size: 0.76rem; padding: 0.45rem 0.8rem; }
 
   .toolbar {
     display: flex;

@@ -557,7 +557,10 @@ export const api = {
         }
       }
       for (const purchase of state.purchases ?? []) {
-        if (purchase.listing_id === listingId) people.set(purchase.user_id, 'bought');
+        if (purchase.listing_id !== listingId) continue;
+        const status = purchase.status ?? 'approved';
+        if (status === 'rejected') continue;
+        people.set(purchase.user_id, status === 'approved' ? 'bought' : 'asked');
       }
       return [...people].map(([id, reason]) => {
         const record = Object.values(state.users ?? {}).find((user) => user.id === id);
@@ -576,7 +579,13 @@ export const api = {
   /** Ids of every sold home, so the catalogue can hide them for all users. */
   async getSoldListingIds() {
     if (!isLive) {
-      return [...new Set((readState().purchases ?? []).map((purchase) => purchase.listing_id))];
+      return [
+        ...new Set(
+          (readState().purchases ?? [])
+            .filter((purchase) => (purchase.status ?? 'approved') === 'approved')
+            .map((purchase) => purchase.listing_id)
+        )
+      ];
     }
     const { data, error } = await supabase.rpc('bought_listing_ids');
     if (error) throw new Error(error.message);
@@ -589,40 +598,124 @@ export const api = {
     }
     const { data, error } = await supabase
       .from('purchases')
-      .select('listing_id')
+      .select('listing_id, status')
       .eq('user_id', userId);
     if (error) throw new Error(error.message);
     return data;
   },
 
-  /** Marks a home as bought, so it never comes back in the deck. */
-  async buyListing(userId, listingId) {
+  /**
+   * Asks an admin to confirm a purchase. The home is not sold until an admin
+   * says yes. Returns 'pending', 'sold' or 'missing'.
+   */
+  async requestPurchase(userId, listingId) {
     if (!isLive) {
       const state = readState();
       state.purchases = state.purchases ?? [];
-      const taken = state.purchases.some(
-        (p) => p.listing_id === listingId && p.user_id !== userId
+      const approved = state.purchases.find(
+        (p) => p.listing_id === listingId && (p.status ?? 'approved') === 'approved'
       );
-      if (taken) throw new Error('Uh oh, looks like someone got to it first.');
-      if (!state.purchases.some((p) => p.user_id === userId && p.listing_id === listingId)) {
-        state.purchases.push({ user_id: userId, listing_id: listingId });
+      if (approved && approved.user_id !== userId) return 'sold';
+      const mine = state.purchases.find(
+        (p) => p.user_id === userId && p.listing_id === listingId
+      );
+      if (mine) {
+        mine.status = 'pending';
+      } else {
+        state.purchases.push({ user_id: userId, listing_id: listingId, status: 'pending' });
       }
+      writeState(state);
+      return 'pending';
+    }
+    const { data, error } = await supabase.rpc('request_purchase', {
+      p_listing_id: listingId
+    });
+    if (error) throw new Error(error.message);
+    return data ?? 'pending';
+  },
+
+  /** Takes back a request that is still waiting for an admin. */
+  async cancelPurchaseRequest(userId, listingId) {
+    if (!isLive) {
+      const state = readState();
+      state.purchases = (state.purchases ?? []).filter(
+        (p) =>
+          !(
+            p.user_id === userId &&
+            p.listing_id === listingId &&
+            p.status === 'pending'
+          )
+      );
       writeState(state);
       return;
     }
     const { error } = await supabase
       .from('purchases')
-      .upsert(
-        { user_id: userId, listing_id: listingId },
-        { onConflict: 'user_id,listing_id' }
-      );
-    if (error) {
-      // One purchase per listing: the second buyer hits the unique constraint.
-      if (error.code === '23505') {
-        throw new Error('Uh oh, looks like someone got to it first.');
-      }
-      throw new Error(error.message);
+      .delete()
+      .eq('user_id', userId)
+      .eq('listing_id', listingId)
+      .eq('status', 'pending');
+    if (error) throw new Error(error.message);
+  },
+
+  /** Admin queue: every purchase waiting for a yes or a no. */
+  async getPurchaseRequests() {
+    if (!isLive) {
+      const state = readState();
+      return (state.purchases ?? [])
+        .filter((purchase) => purchase.status === 'pending')
+        .map((purchase) => {
+          const record = Object.values(state.users ?? {}).find(
+            (user) => user.id === purchase.user_id
+          );
+          return {
+            listing_id: purchase.listing_id,
+            user_id: purchase.user_id,
+            email: record?.email ?? 'unknown',
+            full_name: record?.name ?? '',
+            requested_at: purchase.requested_at ?? null
+          };
+        });
     }
+    const { data, error } = await supabase.rpc('purchase_requests');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  /** Admin decision on a purchase request: 'approved', 'rejected', 'sold' or 'missing'. */
+  async decidePurchase(userId, listingId, approve) {
+    if (!isLive) {
+      const state = readState();
+      state.purchases = state.purchases ?? [];
+      const mine = state.purchases.find(
+        (p) => p.user_id === userId && p.listing_id === listingId && p.status === 'pending'
+      );
+      if (!mine) return 'missing';
+      if (approve) {
+        const taken = state.purchases.some(
+          (p) => p.listing_id === listingId && (p.status ?? 'approved') === 'approved'
+        );
+        if (taken) return 'sold';
+        mine.status = 'approved';
+        for (const other of state.purchases) {
+          if (other.listing_id === listingId && other.status === 'pending') {
+            other.status = 'rejected';
+          }
+        }
+        writeState(state);
+        return 'approved';
+      }
+      mine.status = 'rejected';
+      writeState(state);
+      return 'rejected';
+    }
+    const { data, error } = await supabase.rpc('decide_purchase', {
+      p_user_id: userId,
+      p_listing_id: listingId,
+      p_approve: approve
+    });
+    if (error) throw new Error(error.message);
+    return data ?? 'missing';
   },
 
   /** Wipes swipe history for the signed-in user so the deck starts over. Bought
