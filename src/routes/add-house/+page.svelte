@@ -7,8 +7,7 @@
 
   let type = $state('Apartment');
   let country = $state('');
-  let region = $state('');
-  let city = $state('');
+  let location = $state('');
   let price = $state('');
   let bedrooms = $state(1);
   let bathrooms = $state(1);
@@ -38,8 +37,7 @@
     const ok = await appState.addHouse({
       type,
       country: country.trim(),
-      region: region.trim(),
-      city: city.trim(),
+      location: location.trim(),
       price,
       bedrooms,
       bathrooms,
@@ -64,8 +62,8 @@
       <span class="pill">Add home</span>
       <h1>Put a home on the market</h1>
       <p>
-        This writes one building, one unit and one listing. Anything the database refuses is rolled
-        back, so the catalogue never keeps half a home.
+        This writes one property and its listing. Anything the database refuses is rolled back,
+        so the catalogue never keeps half a home.
       </p>
     </div>
 
@@ -118,18 +116,18 @@
           <input type="text" bind:value={country} placeholder="e.g. Montenegro" />
         </label>
         <label class="field">
-          <span>Region</span>
-          <input type="text" bind:value={region} placeholder="e.g. Kotor Municipality" />
-        </label>
-        <label class="field">
-          <span>City</span>
-          <input type="text" bind:value={city} placeholder="e.g. Kotor" />
+          <span>Location</span>
+          <input
+            type="text"
+            bind:value={location}
+            placeholder="e.g. Kotor, Kotor Municipality, Montenegro"
+          />
         </label>
       </div>
     </section>
 
     <section class="block">
-      <div class="block-head"><span class="num">03</span><h2>Building &amp; price</h2></div>
+      <div class="block-head"><span class="num">03</span><h2>Floor &amp; price</h2></div>
       <div class="grid">
         <label class="field">
           <span>Floor</span>

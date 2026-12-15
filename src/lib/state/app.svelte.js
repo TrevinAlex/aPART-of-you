@@ -161,7 +161,7 @@ class AppState {
     }
   };
 
-  /** Admin console: deletes a catalogue home and its unit/building. */
+  /** Admin console: deletes a catalogue home and its property row. */
   removeHouse = async (home) => {
     try {
       await api.deleteListing(home);

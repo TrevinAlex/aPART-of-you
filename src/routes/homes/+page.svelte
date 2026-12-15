@@ -15,7 +15,7 @@
     const q = query.trim().toLowerCase();
     if (!q) return listings;
     return listings.filter((home) =>
-      [home.id, home.name, home.type, home.country, home.region, home.city]
+      [home.id, home.name, home.type, home.country, home.location]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()

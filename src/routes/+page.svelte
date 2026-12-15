@@ -210,7 +210,7 @@
 
           <div class="where">
             <span>{top.region ?? top.country}</span>
-            <span>Building {top.buildingId} · Unit {top.propertyId}</span>
+            <span>Property {top.propertyId} · {top.location}</span>
           </div>
 
           <div class="foot">

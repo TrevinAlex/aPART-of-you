@@ -32,7 +32,7 @@
     const q = query.trim().toLowerCase();
     if (!q) return listings;
     return listings.filter((home) =>
-      [home.id, home.name, home.type, home.country, home.region, home.city, home.buildingId]
+      [home.id, home.name, home.type, home.country, home.location]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -73,8 +73,7 @@
     draft = {
       type: home.type,
       country: home.country ?? '',
-      region: home.region ?? '',
-      city: home.city ?? '',
+      location: home.location ?? '',
       price: home.price,
       bedrooms: home.bedrooms ?? 1,
       bathrooms: home.bathrooms ?? 1,
@@ -317,7 +316,7 @@
         <div>
           <span class="pill">Edit listing</span>
           <h2>{editing.name}</h2>
-          <p class="sub">{editing.id} · {editing.buildingId} / {editing.propertyId}</p>
+          <p class="sub">{editing.id} · {editing.propertyId}</p>
         </div>
         <button class="btn btn-ghost" type="button" onclick={() => (editing = null)}>Close</button>
       </header>
@@ -335,13 +334,13 @@
           <span>Country</span>
           <Dropdown bind:value={draft.country} options={countryOptions} label="Country" />
         </div>
-        <label class="field">
-          <span>Region</span>
-          <input type="text" bind:value={draft.region} />
-        </label>
-        <label class="field">
-          <span>City</span>
-          <input type="text" bind:value={draft.city} />
+        <label class="field wide">
+          <span>Location</span>
+          <input
+            type="text"
+            bind:value={draft.location}
+            placeholder="e.g. Kalkan, Mediterranean Region, Turkey"
+          />
         </label>
         <label class="field">
           <span>Build year</span>
@@ -403,9 +402,8 @@
       <span class="pill">Delete listing</span>
       <h2 id="delete-title">Remove {deleting.name}?</h2>
       <p>
-        This deletes {deleting.id}, its unit and its swipes and purchases. The building goes too when
-        no other unit is left in it. Anyone who saved or bought it loses it for good. This cannot be
-        undone.
+        This deletes {deleting.id}, its property row and its swipes and purchases. Anyone who saved
+        or bought it loses it for good. This cannot be undone.
       </p>
       {#if audienceBusy}
         <p class="note">Checking who is attached to this home…</p>

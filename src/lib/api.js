@@ -1,5 +1,5 @@
 import { supabase, isLive } from '#lib/supabaseClient.js';
-import { demoListings, listingTitle } from '#lib/listings.js';
+import { demoListings, cleanTitle, listingTitle } from '#lib/listings.js';
 
 export { isLive };
 
@@ -64,23 +64,24 @@ function publicUser(record) {
  * Shared helpers
  * ------------------------------------------------------------------ */
 
-/** `listing_cards` joins listings → properties → buildings → property_types. */
+/** `listing_cards` joins listings → properties → locations → countries. */
 function rowToListing(row) {
-  const region = row.region ?? null;
-  const city = row.city ?? null;
-  const place = city || region || row.country_name;
   const number = (value) => (value == null ? null : Number(value));
+  const location = cleanTitle(row.location ?? '');
+  const city = location.split(',')[0].trim() || row.country_name;
 
   return {
     id: row.listing_id,
     propertyId: row.property_id,
-    buildingId: row.building_id,
-    name: `${row.type_name} in ${place}`,
+    countryId: row.country_id,
+    locationId: row.location_id,
+    name: cleanTitle(row.title),
     type: row.type_name,
     country: row.country_name,
-    region,
+    location,
+    region: location,
     city,
-    place,
+    place: city,
     price: Number(row.price_in_usd),
     built: row.construction_year ?? null,
     floors: row.total_floors ?? null,
@@ -93,6 +94,43 @@ function rowToListing(row) {
     image: row.image_url,
     url: row.listing_url
   };
+}
+
+/** Finds the country row by name, or adds it when it is new. */
+async function resolveCountryId(name) {
+  const { data, error } = await supabase
+    .from('countries')
+    .select('country_id')
+    .eq('country', name)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return data.country_id;
+  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+  const countryId = `C-${Date.now().toString(36).toUpperCase()}${suffix}`;
+  const { error: insertError } = await supabase
+    .from('countries')
+    .insert({ country_id: countryId, country: name });
+  if (insertError) throw new Error(insertError.message);
+  return countryId;
+}
+
+/** Finds the location row for a country, or adds it when it is new. */
+async function resolveLocationId(location, countryId) {
+  const { data, error } = await supabase
+    .from('locations')
+    .select('location_id')
+    .eq('location', location)
+    .eq('country_id', countryId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return data.location_id;
+  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+  const locationId = `L-${Date.now().toString(36).toUpperCase()}${suffix}`;
+  const { error: insertError } = await supabase
+    .from('locations')
+    .insert({ location_id: locationId, location, country_id: countryId });
+  if (insertError) throw new Error(insertError.message);
+  return locationId;
 }
 
 function rowToPrefs(row) {
@@ -293,23 +331,23 @@ export const api = {
   },
 
   /**
-   * Adds a home to the catalogue: one new building, property and listing.
+   * Adds a home to the catalogue: one new property and its listing row.
    * Validation happens before this is called; anything the database rejects
-   * is rolled back here so no orphan building or property is left behind.
+   * is rolled back here so no orphan property is left behind.
    */
   async createListing(draft) {
     const stamp =
       Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
-    const buildingId = `B-${stamp}`;
     const propertyId = `P-${stamp}`;
     const listingId = `LST-${stamp}`;
 
-    const place = draft.city || draft.region || draft.country;
+    const location = cleanTitle(draft.location);
+    const place = location.split(',')[0].trim() || draft.country;
     const area = Number(draft.area);
     const rooms = Number(draft.rooms);
     const living = draft.living === '' || draft.living == null ? area : Number(draft.living);
     const built = draft.built === '' || draft.built == null ? null : Number(draft.built);
-    const title = `${rooms ? `${rooms} room ` : ''}${draft.type.toLowerCase()} ${area} m² in ${place} | ${draft.country}`;
+    const title = listingTitle({ type: draft.type, city: place, country: draft.country });
 
     const image = isLive
       ? await uploadListingPhoto(draft.photo, listingId)
@@ -318,12 +356,12 @@ export const api = {
     const listing = {
       id: listingId,
       propertyId,
-      buildingId,
-      name: `${draft.type} in ${place}`,
+      name: title,
       type: draft.type,
       country: draft.country,
-      region: draft.region || null,
-      city: draft.city || null,
+      location,
+      region: location,
+      city: place,
       place,
       price: Number(draft.price),
       built,
@@ -345,53 +383,38 @@ export const api = {
       return listing;
     }
 
-    const { data: typeRow, error: typeError } = await supabase
-      .from('property_types')
-      .select('property_type_id')
-      .eq('type_name', draft.type)
-      .maybeSingle();
-    if (typeError) throw new Error(typeError.message);
-    if (!typeRow) throw new Error(`"${draft.type}" is not a home type in the database.`);
+    const countryId = await resolveCountryId(draft.country);
+    const locationId = await resolveLocationId(location, countryId);
 
-    const building = {
-      building_id: buildingId,
-      country_name: draft.country,
-      region: draft.region || null,
-      city: draft.city || null,
-      location: [draft.city, draft.region, draft.country].filter(Boolean).join(' | '),
-      construction_year: built,
-      total_floors: Number(draft.floors)
-    };
     const property = {
       property_id: propertyId,
-      building_id: buildingId,
-      property_type_id: typeRow.property_type_id,
-      floor: Number(draft.floor),
-      rooms,
-      bedrooms: Number(draft.bedrooms),
-      bathrooms: Number(draft.bathrooms),
-      total_area_m2: area,
-      living_area_m2: living
+      title,
+      building_construction_year: built,
+      building_total_floors: Number(draft.floors),
+      apartment_floor: Number(draft.floor),
+      apartment_rooms: rooms,
+      apartment_bedrooms: Number(draft.bedrooms),
+      apartment_bathrooms: Number(draft.bathrooms),
+      apartment_total_area: area,
+      apartment_living_area: living,
+      price_in_usd: listing.price,
+      image: listing.image,
+      url: listing.url,
+      country_id: countryId,
+      location_id: locationId
     };
 
     try {
-      const { error: buildingError } = await supabase.from('buildings').insert(building);
-      if (buildingError) throw new Error(buildingError.message);
       const { error: propertyError } = await supabase.from('properties').insert(property);
       if (propertyError) throw new Error(propertyError.message);
       const { error: listingError } = await supabase.from('listings').insert({
         listing_id: listingId,
-        property_id: propertyId,
-        title,
-        price_in_usd: listing.price,
-        image_url: listing.image,
-        listing_url: listing.url
+        property_id: propertyId
       });
       if (listingError) throw new Error(listingError.message);
     } catch (error) {
       await supabase.from('listings').delete().eq('listing_id', listingId);
       await supabase.from('properties').delete().eq('property_id', propertyId);
-      await supabase.from('buildings').delete().eq('building_id', buildingId);
       throw error;
     }
 
@@ -414,22 +437,24 @@ export const api = {
   },
 
   /**
-   * Admin edit: rewrites the building, the unit and the listing in place.
-   * The type is resolved first so a bad type changes nothing.
+   * Admin edit: rewrites the property row in place, which also updates the
+   * listing card because it reads straight from properties.
    */
   async updateListing(home, draft) {
-    const place = draft.city || draft.region || draft.country;
+    const location = cleanTitle(draft.location);
+    const place = location.split(',')[0].trim() || draft.country;
     const area = Number(draft.area);
     const living = draft.living === '' || draft.living == null ? area : Number(draft.living);
     const built = draft.built === '' || draft.built == null ? null : Number(draft.built);
 
     const updated = {
       ...home,
-      name: `${draft.type} in ${place}`,
+      name: listingTitle({ type: draft.type, city: place, country: draft.country }),
       type: draft.type,
       country: draft.country,
-      region: draft.region || null,
-      city: draft.city || null,
+      location,
+      region: location,
+      city: place,
       place,
       price: Number(draft.price),
       built,
@@ -451,58 +476,38 @@ export const api = {
       return updated;
     }
 
-    const { data: typeRow, error: typeError } = await supabase
-      .from('property_types')
-      .select('property_type_id')
-      .eq('type_name', draft.type)
-      .maybeSingle();
-    if (typeError) throw new Error(typeError.message);
-    if (!typeRow) throw new Error(`"${draft.type}" is not a home type in the database.`);
-
-    const { error: buildingError } = await supabase
-      .from('buildings')
-      .update({
-        country_name: updated.country,
-        region: updated.region,
-        city: updated.city,
-        location: [draft.city, draft.region, draft.country].filter(Boolean).join(' | '),
-        construction_year: built,
-        total_floors: updated.floors
-      })
-      .eq('building_id', home.buildingId);
-    if (buildingError) throw new Error(buildingError.message);
+    const countryId = await resolveCountryId(updated.country);
+    const locationId = await resolveLocationId(location, countryId);
 
     const { error: propertyError } = await supabase
       .from('properties')
       .update({
-        property_type_id: typeRow.property_type_id,
-        floor: updated.floor,
-        rooms: updated.rooms,
-        bedrooms: updated.bedrooms,
-        bathrooms: updated.bathrooms,
-        total_area_m2: area,
-        living_area_m2: living
+        title: updated.name,
+        building_construction_year: built,
+        building_total_floors: updated.floors,
+        apartment_floor: updated.floor,
+        apartment_rooms: updated.rooms,
+        apartment_bedrooms: updated.bedrooms,
+        apartment_bathrooms: updated.bathrooms,
+        apartment_total_area: area,
+        apartment_living_area: living,
+        price_in_usd: updated.price,
+        image: updated.image,
+        url: updated.url,
+        country_id: countryId,
+        location_id: locationId
       })
       .eq('property_id', home.propertyId);
     if (propertyError) throw new Error(propertyError.message);
 
-    const { error: listingError } = await supabase
-      .from('listings')
-      .update({
-        title: listingTitle(updated),
-        price_in_usd: updated.price,
-        image_url: updated.image,
-        listing_url: updated.url
-      })
-      .eq('listing_id', home.id);
-    if (listingError) throw new Error(listingError.message);
-
+    updated.countryId = countryId;
+    updated.locationId = locationId;
     return updated;
   },
 
   /**
-   * Admin delete: drops the listing and its unit, then the building once no
-   * other unit points at it. Swipes and purchases cascade with the listing.
+   * Admin delete: drops the listing and its property. Swipes and purchases
+   * cascade with the listing.
    */
   async deleteListing(home) {
     if (!isLive) {
@@ -524,22 +529,6 @@ export const api = {
         .delete()
         .eq('property_id', home.propertyId);
       if (propertyError) throw new Error(propertyError.message);
-    }
-
-    if (home.buildingId) {
-      const { data: left, error: leftError } = await supabase
-        .from('properties')
-        .select('property_id')
-        .eq('building_id', home.buildingId)
-        .limit(1);
-      if (leftError) throw new Error(leftError.message);
-      if (!left?.length) {
-        const { error: buildingError } = await supabase
-          .from('buildings')
-          .delete()
-          .eq('building_id', home.buildingId);
-        if (buildingError) throw new Error(buildingError.message);
-      }
     }
   },
 

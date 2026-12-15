@@ -1,0 +1,63 @@
+location_id,location,country_id
+L001,"Mediterranean Region, Turkey",C001
+L002,"Kalkan, Mediterranean Region, Kas, Turkey",C001
+L003,"Mediterranean Region, Antalya, Turkey",C001
+L004,"Chon Buri Province, Pattaya, Thailand",C002
+L005,"Abkhazia, Batumi, Georgia",C003
+L006,"Yesiloez, Mediterranean Region, Alanya, Turkey",C001
+L007,"Ratisevina-Suscepan-Trebesin, Herceg Novi, Montenegro",C004
+L008,"Becici, Sveti Stefan, Budva Municipality, Montenegro",C004
+L009,"Kyrenia, Girne (Kyrenia) District, Northern Cyprus",C005
+L010,"Herceg Novi, Montenegro",C004
+L011,"Vilnius County, Vilnius, Vilnius city municipality, Lithuania",C006
+L012,"Minsk Region, Haranski sielski Saviet, Minsk District, Belarus",C007
+L013,UAE,C008
+L014,"Prague, Czech Republic",C009
+L015,"Tashkent, Chilanzar District, Uzbekistan",C010
+L016,"Mediterranean Region, Sekerhane Mahallesi, Alanya, Turkey",C001
+L017,"Podgorica, Podgorica Capital City, Montenegro",C004
+L018,"Akarca, Central Anatolia Region, Turkey",C001
+L019,"Budva, Bar, Bar Municipality, Montenegro",C004
+L020,"Minsk, Belarus",C007
+L021,"Phuket Province, Phuket, Thailand",C002
+L022,"Dobrota, Kotor Municipality, Montenegro",C004
+L023,"Kotor, Kotor Municipality, Montenegro",C004
+L024,Montenegro,C004
+L025,"Risan, Kotor Municipality, Montenegro",C004
+L026,"Cekmekoey, Marmara Region, Cekmekoey Askeri Boelge, Turkey",C001
+L027,"Marmara Region, Istanbul, Turkey",C001
+L028,"Aegean Region, Fethiye, Turkey",C001
+L029,"Morinj, Kotor Municipality, Montenegro",C004
+L030,"Mahmutlar, Mediterranean Region, Alanya, Turkey",C001
+L031,"Tashkent, Yunusabad district, Uzbekistan",C010
+L032,"Khanabad, Tashkent Region, Zangiota Tumani, Uzbekistan",C010
+L033,"Bar, Bar Municipality, Montenegro",C004
+L034,"Karakocali, Mediterranean Region, Alanya, Turkey",C001
+L035,"Khanabad, Tashkent, Uzbekistan",C010
+L036,"Yalci, Mediterranean Region, Alanya, Turkey",C001
+L037,"KolaÅ¡in Municipality, Montenegro",C004
+L038,"Boreti, Budva Municipality, Montenegro",C004
+L039,"Mirzo Ulugbek district, Shaykhontohur Tumani, Uzbekistan",C010
+L040,"Tashkent, Olmazor district, Uzbekistan",C010
+L041,"Bahcelievler, Marmara Region, Turkey",C001
+L042,"Kolasin, KolaÅ¡in Municipality, Montenegro",C004
+L043,"Tivat, Tivat Municipality, Montenegro",C004
+L044,"Rafailovici, Sveti Stefan, Budva Municipality, Montenegro",C004
+L045,"Tashkent, Yashnabad District, Uzbekistan",C010
+L046,"Marmara Region, Evliya Celebi Mahallesi, Turkey",C001
+L047,"Payallar, Mediterranean Region, Alanya, Turkey",C001
+L048,"Sustas, Bar Municipality, Montenegro",C004
+L049,"Yokuslu, Southeastern Anatolia Region, Dicle, Turkey",C001
+L050,"Przno, Sveti Stefan, Budva Municipality, Montenegro",C004
+L051,"Prcanj, Kotor Municipality, Montenegro",C004
+L052,"Tashkent, Chilanzar district, Uzbekistan",C010
+L053,"Marmara Region, Turkey",C001
+L054,"Ciplakli, Mediterranean Region, Alanya, Turkey",C001
+L055,"Tashkent, Uzbekistan",C010
+L056,"Mediterranean Region, Alanya, Turkey",C001
+L057,"Sancaktepe, Marmara Region, Turkey",C001
+L058,"Uemraniye, Marmara Region, Turkey",C001
+L059,"Bahcelievler Mahallesi, Marmara Region, Turkey",C001
+L060,"Radovici, Tivat Municipality, Montenegro",C004
+L061,"Budva Municipality, Montenegro",C004
+L062,"Yaylali, Mediterranean Region, Alanya, Turkey",C001
